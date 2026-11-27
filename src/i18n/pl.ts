@@ -95,6 +95,8 @@ export const pl: Labels = {
   uploadImageTitle: 'Prześlij obraz',
   uploadVideoTitle: 'Prześlij wideo',
   uploadFileTitle: 'Prześlij plik',
+  embedYoutubeTitle: 'Osadź film z YouTube',
+  downloadFile: 'Pobierz',
   chooseFile: 'Wybierz plik',
   dropFile: 'Upuść plik tutaj',
   emojiSearch: 'Szukaj emoji…',

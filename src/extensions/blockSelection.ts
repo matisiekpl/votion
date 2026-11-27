@@ -28,7 +28,27 @@ export const BlockSelection = Extension.create({
         key: blockSelectionKey,
         state: {
           init: () => false,
-          apply: (transaction, selected) => (transaction.getMeta(selectBlockMeta) ? true : transaction.selectionSet ? false : selected),
+          apply: (transaction, selected, oldState, newState) =>
+            transaction.getMeta(selectBlockMeta) ? true : transaction.selectionSet && !newState.selection.eq(oldState.selection) ? false : selected,
+        },
+        view(view) {
+          const onMouseDown = (event: MouseEvent) => {
+            const target = event.target as HTMLElement
+            if (event.button !== 0 || !view.editable || target.closest('button, a, input, textarea, select, [data-resize-handle]')) {
+              return
+            }
+            const position = view.posAtCoords({ left: event.clientX, top: event.clientY })?.inside ?? -1
+            const node = position >= 0 ? view.state.doc.nodeAt(position) : null
+            if (node?.isAtom && node.isBlock && view.nodeDOM(position)?.contains(target)) {
+              view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, position)).setMeta(selectBlockMeta, true))
+            }
+          }
+          view.dom.addEventListener('mousedown', onMouseDown, true)
+          return {
+            destroy() {
+              view.dom.removeEventListener('mousedown', onMouseDown, true)
+            },
+          }
         },
         props: {
           attributes: (state): Record<string, string> => (spansBlocks(state) ? { class: 'votion-content--blocks-selected' } : {}),

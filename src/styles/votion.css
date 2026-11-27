@@ -619,7 +619,8 @@
 }
 
 .votion .votion-content .ProseMirror-selectednode[data-resize-container] > [data-resize-wrapper]::after,
-.votion .votion-content .votion-block-selected[data-resize-container] > [data-resize-wrapper]::after {
+.votion .votion-content .votion-block-selected[data-resize-container] > [data-resize-wrapper]::after,
+.votion .votion-content .votion-video.votion-block-selected::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -629,6 +630,7 @@
 }
 
 .votion .votion-content .votion-video {
+  position: relative;
   margin: 8px 0;
 }
 
@@ -638,11 +640,6 @@
   max-height: 70vh;
   border-radius: 3px;
   background: #000;
-}
-
-.votion .votion-content .votion-video.ProseMirror-selectednode video {
-  outline: 2px solid var(--votion-accent);
-  outline-offset: 2px;
 }
 
 .votion .votion-content div[data-youtube-video] {
@@ -729,6 +726,10 @@
 .votion .votion-dropcursor {
   background: rgba(35, 131, 226, 0.5);
   border-radius: 2px;
+}
+
+.votion:has(.votion-media-upload--dragging) .votion-dropcursor {
+  display: none;
 }
 
 .votion .votion-content .votion-block--selected > :first-child,
@@ -830,7 +831,6 @@
   border-radius: 4px;
   color: inherit;
   text-decoration: none;
-  cursor: pointer;
 }
 
 .votion .votion-file:hover {
@@ -852,6 +852,30 @@
   flex: 0 0 auto;
   color: var(--votion-text-tertiary);
   font-size: 12px;
+}
+
+.votion .votion-file__download {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  border-radius: 4px;
+  color: var(--votion-text-secondary);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.votion .votion-file:hover .votion-file__download,
+.votion .votion-file__download:focus-visible {
+  opacity: 1;
+}
+
+.votion .votion-file__download:hover {
+  background: var(--votion-hover);
+  color: var(--votion-text);
 }
 
 .votion .votion-unsupported {
@@ -1029,6 +1053,22 @@
 .votion-media-popover__action {
   width: 100%;
   height: 32px;
+}
+
+.votion-media-popover__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.votion-media-popover__form .votion-input {
+  width: 100%;
+}
+
+.votion-media-popover__error {
+  margin: 0;
+  color: var(--votion-danger);
+  font-size: 12px;
 }
 
 .votion .votion-upload {
@@ -1652,32 +1692,6 @@
   background: var(--votion-surface);
   box-shadow: var(--votion-shadow);
   animation: votion-pop 100ms ease-out;
-}
-
-.votion-youtube-prompt {
-  position: fixed;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  width: 420px;
-  max-width: calc(100vw - 16px);
-  padding: 8px;
-  border-radius: var(--votion-radius);
-  background: var(--votion-surface);
-  box-shadow: var(--votion-shadow);
-  font-size: 14px;
-}
-
-.votion-youtube-prompt__icon {
-  color: var(--votion-color-red);
-}
-
-.votion-youtube-prompt__error {
-  flex: 1 0 100%;
-  margin: 0;
-  color: var(--votion-danger);
-  font-size: 12px;
 }
 
 .votion .collaboration-carets__caret {

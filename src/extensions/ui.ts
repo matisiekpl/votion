@@ -8,7 +8,6 @@ export interface PopoverTarget {
 export interface UiStorage {
   uploadEnabled: boolean
   pickFiles: ((kind: UploadKind, range?: Range) => void) | null
-  promptYoutube: ((range?: Range) => void) | null
   openLink: (() => void) | null
   togglePopover: ((target: PopoverTarget | null) => void) | null
   popoverPosition: (() => number | undefined) | null
@@ -17,14 +16,14 @@ export interface UiStorage {
 
 export function getUi(editor: Editor): UiStorage {
   const storage = (editor.storage as unknown as { votionUi?: UiStorage }).votionUi
-  return storage ?? { uploadEnabled: false, pickFiles: null, promptYoutube: null, openLink: null, togglePopover: null, popoverPosition: null, pendingUpload: null }
+  return storage ?? { uploadEnabled: false, pickFiles: null, openLink: null, togglePopover: null, popoverPosition: null, pendingUpload: null }
 }
 
 export const Ui = Extension.create<Record<string, never>, UiStorage>({
   name: 'votionUi',
 
   addStorage() {
-    return { uploadEnabled: false, pickFiles: null, promptYoutube: null, openLink: null, togglePopover: null, popoverPosition: null, pendingUpload: null }
+    return { uploadEnabled: false, pickFiles: null, openLink: null, togglePopover: null, popoverPosition: null, pendingUpload: null }
   },
 
   addKeyboardShortcuts() {

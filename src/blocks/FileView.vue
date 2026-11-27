@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useBlock } from './BlockView'
-import { IconFile } from '../components/icons'
+import { IconDownload, IconFile } from '../components/icons'
+import { useLabels } from '../components/context'
 
 const block = useBlock()
+const labels = useLabels()
+const download = ref<HTMLAnchorElement | null>(null)
 
 const size = computed(() => {
   const bytes = Number(block.attrs.value.size ?? 0)
@@ -18,15 +21,23 @@ const size = computed(() => {
 </script>
 
 <template>
-  <a
-    class="votion-file"
-    :href="block.attrs.value.src ?? undefined"
-    target="_blank"
-    rel="noopener noreferrer"
-    draggable="false"
-  >
+  <div class="votion-file" @dblclick="download?.click()">
     <IconFile class="votion-file__icon" :size="18" />
     <span class="votion-file__name">{{ block.attrs.value.name }}</span>
     <span v-if="size" class="votion-file__size">{{ size }}</span>
-  </a>
+    <a
+      v-if="block.attrs.value.src"
+      ref="download"
+      class="votion-file__download"
+      :href="block.attrs.value.src"
+      :download="block.attrs.value.name || ''"
+      target="_blank"
+      rel="noopener noreferrer"
+      draggable="false"
+      :aria-label="labels.downloadFile"
+      :title="labels.downloadFile"
+    >
+      <IconDownload :size="16" />
+    </a>
+  </div>
 </template>

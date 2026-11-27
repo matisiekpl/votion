@@ -122,7 +122,11 @@ export function createDefaultCommands(labels: Labels): CommandItem[] {
       icon: IconYoutube,
       keywords: ['video', 'embed', 'yt'],
       group: media,
-      command: ({ editor, range }) => getUi(editor).promptYoutube?.(range),
+      command: ({ editor, range }) => {
+        const id = generateId()
+        getUi(editor).pendingUpload = id
+        run(editor, range, (chain) => chain.insertContent({ type: 'mediaUpload', attrs: { id, kind: 'youtube' } }))
+      },
     },
   ]
 }

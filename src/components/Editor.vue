@@ -16,7 +16,6 @@ import { colorTokens } from '../colors'
 import { votionContextKey } from './context'
 import BubbleMenu from './BubbleMenu.vue'
 import BlockHandle from './BlockHandle.vue'
-import YoutubePrompt from './YoutubePrompt.vue'
 import NodePopover from './NodePopover.vue'
 
 defineOptions({ name: 'VotionEditor' })
@@ -67,7 +66,6 @@ const emit = defineEmits<{
 const instance = getCurrentInstance()
 const editor = shallowRef<Editor | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
-const youtubeRange = ref<Range | null>(null)
 const popoverTarget = shallowRef<PopoverTarget | null>(null)
 const canUndo = ref(false)
 const canRedo = ref(false)
@@ -249,13 +247,6 @@ function createEditor(previous: JSONContent | null) {
     current.view.dispatch(current.state.tr.setMeta('votion:popover', true).setMeta('addToHistory', false))
   }
   ui.popoverPosition = () => popoverTarget.value?.getPos()
-  ui.promptYoutube = (range) => {
-    if (range) {
-      current.chain().deleteRange(range).run()
-    }
-    const position = range?.from ?? current.state.selection.from
-    youtubeRange.value = { from: position, to: position }
-  }
 
   if (!props.collaboration) {
     loadContent(current, previous ?? props.modelValue)
@@ -296,20 +287,6 @@ function onFilesChosen(event: Event) {
   getUploader(current).insertFiles(files, position)
 }
 
-function onYoutubeSubmit(src: string) {
-  const current = editor.value
-  const range = youtubeRange.value
-  youtubeRange.value = null
-  if (!current || !range) {
-    return
-  }
-  current.chain().focus().setTextSelection(range.from).setYoutubeVideo({ src }).run()
-}
-
-function onYoutubeCancel() {
-  youtubeRange.value = null
-  editor.value?.commands.focus()
-}
 
 const onSystemTheme = (event: MediaQueryListEvent) => {
   prefersDark.value = event.matches
@@ -428,7 +405,6 @@ defineExpose({
       </slot>
       <BlockHandle v-if="blockHandle && editable" :editor="editor" :commands="commands" />
       <EditorContent :editor="editor" class="votion-editor" />
-      <YoutubePrompt v-if="youtubeRange" :editor="editor" :range="youtubeRange" @submit="onYoutubeSubmit" @cancel="onYoutubeCancel" />
       <NodePopover v-if="popoverTarget && $slots['node-popover']" :editor="editor" :target="popoverTarget" @close="closePopover">
         <template #default="scope">
           <slot name="node-popover" v-bind="scope" />

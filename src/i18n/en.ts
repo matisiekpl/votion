@@ -93,6 +93,8 @@ export const en = {
   uploadImageTitle: 'Upload an image',
   uploadVideoTitle: 'Upload a video',
   uploadFileTitle: 'Upload a file',
+  embedYoutubeTitle: 'Embed a YouTube video',
+  downloadFile: 'Download',
   chooseFile: 'Choose a file',
   dropFile: 'Drop the file here',
   emojiSearch: 'Search emoji…',

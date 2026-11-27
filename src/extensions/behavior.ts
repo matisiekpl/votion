@@ -1,0 +1,248 @@
+import { Extension } from '@tiptap/core'
+import { isChangeOrigin } from '@tiptap/extension-collaboration'
+import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model'
+import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state'
+import type { ResolvedBlockDefinition } from '../blocks/defineBlock'
+import { inheritHistory } from './ids'
+
+export interface BehaviorOptions {
+  blocks: ResolvedBlockDefinition[]
+  lockedNodes: string[]
+  withTitle: boolean
+  trailingParagraph: boolean
+}
+
+export interface BehaviorStorage {
+  lockedNodes: Set<string>
+}
+
+export const allowLockedMeta = 'votion:allowLocked'
+
+function lockedKeys(doc: ProseMirrorNode, locked: Set<string>): Map<string, number> {
+  const keys = new Map<string, number>()
+  if (locked.size === 0) {
+    return keys
+  }
+  doc.descendants((node) => {
+    if (locked.has(node.type.name)) {
+      keys.set(node.type.name, (keys.get(node.type.name) ?? 0) + 1)
+    }
+    return !node.isTextblock
+  })
+  return keys
+}
+
+export function removesLockedNode(before: ProseMirrorNode, after: ProseMirrorNode, locked: Set<string>): boolean {
+  const previous = lockedKeys(before, locked)
+  if (previous.size === 0) {
+    return false
+  }
+  const next = lockedKeys(after, locked)
+  for (const [key, count] of previous) {
+    if ((next.get(key) ?? 0) < count) {
+      return true
+    }
+  }
+  return false
+}
+
+function topLevelPositions(doc: ProseMirrorNode, name: string): number[] {
+  const positions: number[] = []
+  doc.forEach((node, offset) => {
+    if (node.type.name === name) {
+      positions.push(offset)
+    }
+  })
+  return positions
+}
+
+function nestedPositions(doc: ProseMirrorNode, name: string): number[] {
+  const positions: number[] = []
+  doc.descendants((node, position, parent) => {
+    if (node.type.name === name && parent !== doc) {
+      positions.push(position)
+    }
+    return !node.isTextblock
+  })
+  return positions
+}
+
+function isEditableNeighbour(node: ProseMirrorNode | null | undefined): boolean {
+  return !!node && node.isTextblock
+}
+
+function enforcePinned(
+  transaction: Transaction,
+  schema: Schema,
+  definition: ResolvedBlockDefinition,
+  withTitle: boolean,
+): boolean {
+  const type = schema.nodes[definition.name]
+  const paragraph = schema.nodes.paragraph
+  if (!type || !paragraph) {
+    return false
+  }
+  let changed = false
+  for (const position of nestedPositions(transaction.doc, definition.name).reverse()) {
+    const node = transaction.doc.nodeAt(position)
+    if (node) {
+      transaction.delete(position, position + node.nodeSize)
+      changed = true
+    }
+  }
+  const positions = topLevelPositions(transaction.doc, definition.name)
+  const keep = definition.placement === 'pinned-end' ? positions[positions.length - 1] : positions[0]
+  for (const position of [...positions].reverse()) {
+    if (position === keep) {
+      continue
+    }
+    const node = transaction.doc.nodeAt(position)
+    if (node) {
+      transaction.delete(position, position + node.nodeSize)
+      changed = true
+    }
+  }
+  const remaining = topLevelPositions(transaction.doc, definition.name)
+  let pinned = remaining[0] === undefined ? null : transaction.doc.nodeAt(remaining[0])
+  if (remaining[0] !== undefined && pinned) {
+    const startIndex = withTitle ? 1 : 0
+    const index = transaction.doc.resolve(remaining[0]).index(0)
+    const targetIndex = definition.placement === 'pinned-end' ? transaction.doc.childCount - 1 : startIndex
+    if (index !== targetIndex) {
+      transaction.delete(remaining[0], remaining[0] + pinned.nodeSize)
+      changed = true
+    } else {
+      pinned = null
+    }
+  } else {
+    pinned = type.createAndFill()
+  }
+  if (pinned) {
+    const doc = transaction.doc
+    if (definition.placement === 'pinned-end') {
+      transaction.insert(doc.content.size, pinned)
+    } else {
+      let insertAt = 0
+      if (withTitle && doc.firstChild) {
+        insertAt = doc.firstChild.nodeSize
+      }
+      transaction.insert(insertAt, pinned)
+    }
+    changed = true
+  }
+  const doc = transaction.doc
+  const index = topLevelIndex(doc, definition.name)
+  if (index === null) {
+    return changed
+  }
+  if (definition.placement === 'pinned-end') {
+    const previous = index > 0 ? doc.child(index - 1) : null
+    const previousIsTitle = withTitle && index - 1 === 0
+    if (!isEditableNeighbour(previous) || previousIsTitle) {
+      transaction.insert(positionOfIndex(doc, index), paragraph.create())
+      changed = true
+    }
+  } else {
+    const next = index + 1 < doc.childCount ? doc.child(index + 1) : null
+    if (!isEditableNeighbour(next)) {
+      transaction.insert(positionOfIndex(doc, index + 1), paragraph.create())
+      changed = true
+    }
+  }
+  return changed
+}
+
+function topLevelIndex(doc: ProseMirrorNode, name: string): number | null {
+  for (let index = 0; index < doc.childCount; index++) {
+    if (doc.child(index).type.name === name) {
+      return index
+    }
+  }
+  return null
+}
+
+function positionOfIndex(doc: ProseMirrorNode, index: number): number {
+  let position = 0
+  for (let current = 0; current < index; current++) {
+    position += doc.child(current).nodeSize
+  }
+  return position
+}
+
+export function applyPinnedBlocks(state: EditorState, blocks: ResolvedBlockDefinition[], withTitle: boolean, transactions: readonly Transaction[] = []): Transaction | null {
+  const pinned = blocks.filter((block) => block.placement !== 'flow')
+  if (pinned.length === 0) {
+    return null
+  }
+  const transaction = state.tr
+  let changed = false
+  for (const definition of pinned) {
+    changed = enforcePinned(transaction, state.schema, definition, withTitle) || changed
+  }
+  if (!changed) {
+    return null
+  }
+  transaction.setMeta(allowLockedMeta, true).setMeta('votion:pinned', true)
+  const userEdit = transactions.some((item) => item.docChanged && item.getMeta('addToHistory') !== false && !isChangeOrigin(item))
+  return userEdit ? transaction : transaction.setMeta('addToHistory', false)
+}
+
+const behaviorKey = new PluginKey('votionBehavior')
+
+export const Behavior = Extension.create<BehaviorOptions, BehaviorStorage>({
+  name: 'votionBehavior',
+
+  addOptions() {
+    return { blocks: [], lockedNodes: [], withTitle: false, trailingParagraph: true }
+  },
+
+  addStorage() {
+    return { lockedNodes: new Set<string>() }
+  },
+
+  onBeforeCreate() {
+    this.storage.lockedNodes = new Set([
+      ...this.options.lockedNodes,
+      ...this.options.blocks.filter((block) => block.locked).map((block) => block.name),
+    ])
+  },
+
+  addProseMirrorPlugins() {
+    const storage = this.storage
+    const options = this.options
+    return [
+      new Plugin({
+        key: behaviorKey,
+        filterTransaction: (transaction, state) => {
+          if (!transaction.docChanged || transaction.getMeta(allowLockedMeta) || isChangeOrigin(transaction)) {
+            return true
+          }
+          return !removesLockedNode(state.doc, transaction.doc, storage.lockedNodes)
+        },
+        appendTransaction: (transactions, _oldState, newState) => {
+          if (!transactions.some((transaction) => transaction.docChanged) && !transactions.some((transaction) => transaction.getMeta('votion:init'))) {
+            return null
+          }
+          if (transactions.every((transaction) => transaction.getMeta('votion:pinned'))) {
+            return null
+          }
+          return applyPinnedBlocks(newState, options.blocks, options.withTitle, transactions)
+        },
+      }),
+      new Plugin({
+        key: new PluginKey('votionTrailingParagraph'),
+        appendTransaction: (transactions, _oldState, newState) => {
+          if (!options.trailingParagraph || !transactions.some((transaction) => transaction.docChanged || transaction.getMeta('votion:init'))) {
+            return null
+          }
+          const last = newState.doc.lastChild
+          const paragraph = newState.schema.nodes.paragraph
+          if (!paragraph || (last && last.type === paragraph)) {
+            return null
+          }
+          return inheritHistory(newState.tr.insert(newState.doc.content.size, paragraph.create()), transactions)
+        },
+      }),
+    ]
+  },
+})

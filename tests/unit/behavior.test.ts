@@ -1,0 +1,138 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import type { Editor, JSONContent } from '@tiptap/core'
+import { Slice, Fragment } from '@tiptap/pm/model'
+import { defineBlock } from '../../src/blocks/defineBlock'
+import { allowLockedMeta } from '../../src/extensions/behavior'
+import { deleteNodeById, findNodes, insertAtEnd } from '../../src/api/nodes'
+import { createCollaborativePair, createTestEditor, paragraphs, tick } from './helpers'
+
+const Recorder = defineBlock({ name: 'recorder', placement: 'pinned-end', locked: true })
+const Banner = defineBlock({ name: 'banner', placement: 'pinned-start' })
+const Live = defineBlock({ name: 'live', attrs: { lineId: { default: null, type: 'string' } }, locked: true })
+
+let editors: Editor[] = []
+
+afterEach(() => {
+  editors.forEach((editor) => editor.destroy())
+  editors = []
+})
+
+async function make(options: Parameters<typeof createTestEditor>[0] = {}) {
+  const editor = await createTestEditor({ blocks: [Recorder, Banner, Live], ...options })
+  editors.push(editor)
+  return editor
+}
+
+function types(editor: Editor): string[] {
+  const result: string[] = []
+  editor.state.doc.forEach((node) => result.push(node.type.name))
+  return result
+}
+
+describe('pinned blocks', () => {
+  it('inserts missing pinned blocks with an editable neighbour', async () => {
+    const editor = await make({ content: paragraphs('a') })
+    expect(types(editor)).toEqual(['banner', 'paragraph', 'paragraph', 'recorder'].filter((_, index) => index !== 2))
+  })
+
+  it('keeps exactly one pinned block and moves it back into place', async () => {
+    const editor = await make({ content: paragraphs('a', 'b') })
+    const recorder = findNodes(editor, 'recorder')[0]!
+    editor.view.dispatch(editor.state.tr.insert(1, recorder.node.type.create()).setMeta(allowLockedMeta, true))
+    expect(findNodes(editor, 'recorder')).toHaveLength(1)
+    expect(types(editor).at(-1)).toBe('recorder')
+    expect(types(editor)[0]).toBe('banner')
+  })
+
+  it('puts an editable paragraph before the pinned end block', async () => {
+    const editor = await make({ content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a' }] }, { type: 'horizontalRule' }] } })
+    expect(types(editor).slice(-3)).toEqual(['horizontalRule', 'paragraph', 'recorder'])
+  })
+
+  it('places pinned-start after the title in title mode', async () => {
+    const editor = await make({ withTitle: true, content: { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'T' }] }] } })
+    expect(types(editor).slice(0, 3)).toEqual(['heading', 'banner', 'paragraph'])
+    expect(types(editor).at(-1)).toBe('recorder')
+  })
+
+  it('restores the pinned block after select-all delete', async () => {
+    const editor = await make({ content: paragraphs('a', 'b') })
+    editor.commands.selectAll()
+    editor.view.dispatch(editor.state.tr.deleteSelection().setMeta(allowLockedMeta, true))
+    expect(types(editor).at(-1)).toBe('recorder')
+    expect(types(editor)[0]).toBe('banner')
+  })
+
+  it('keeps pinned block enforcement out of undo history', async () => {
+    const editor = await make({ content: paragraphs('a') })
+    expect(editor.can().undo()).toBe(false)
+  })
+
+  it('converges to a single pinned block across collaborating editors', async () => {
+    const { left, right, disconnect } = await createCollaborativePair({ blocks: [Recorder] })
+    editors.push(left, right)
+    left.commands.insertContent('x')
+    right.commands.insertContent('y')
+    await tick()
+    expect(findNodes(left, 'recorder')).toHaveLength(1)
+    expect(findNodes(right, 'recorder')).toHaveLength(1)
+    expect(left.getJSON()).toEqual(right.getJSON())
+    disconnect()
+  })
+})
+
+describe('locked blocks', () => {
+  it('blocks user deletion of locked nodes', async () => {
+    const editor = await make({ content: paragraphs('a') })
+    insertAtEnd(editor, { type: 'live', attrs: { lineId: 'l1' } }, { history: false })
+    const live = findNodes(editor, 'live')[0]!
+    editor.view.dispatch(editor.state.tr.delete(live.pos, live.pos + live.node.nodeSize))
+    expect(findNodes(editor, 'live')).toHaveLength(1)
+  })
+
+  it('blocks deleting a range that contains a locked node', async () => {
+    const editor = await make({ content: paragraphs('a') })
+    insertAtEnd(editor, { type: 'live', attrs: { lineId: 'l1' } }, { history: false })
+    editor.commands.selectAll()
+    editor.commands.deleteSelection()
+    expect(findNodes(editor, 'live')).toHaveLength(1)
+  })
+
+  it('allows programmatic deletion through the node API', async () => {
+    const editor = await make({ content: paragraphs('a') })
+    insertAtEnd(editor, { type: 'live', attrs: { lineId: 'l1' } }, { history: false })
+    const live = findNodes(editor, 'live')[0]!
+    expect(deleteNodeById(editor, live.node.attrs.id)).toBe(true)
+    expect(findNodes(editor, 'live')).toHaveLength(0)
+  })
+
+  it('locks nodes listed in lockedNodes', async () => {
+    const editor = await make({ content: paragraphs('a', 'b'), lockedNodes: ['horizontalRule'] })
+    editor.commands.insertContentAt(0, { type: 'horizontalRule' })
+    const rule = findNodes(editor, 'horizontalRule')[0]!
+    editor.view.dispatch(editor.state.tr.delete(rule.pos, rule.pos + rule.node.nodeSize))
+    expect(findNodes(editor, 'horizontalRule')).toHaveLength(1)
+  })
+
+  it('keeps locked nodes intact when pasting over them', async () => {
+    const editor = await make({ content: paragraphs('a') })
+    insertAtEnd(editor, { type: 'live', attrs: { lineId: 'l1' } }, { history: false })
+    editor.commands.selectAll()
+    const paragraph = editor.schema.nodes.paragraph!.create(null, editor.schema.text('pasted'))
+    editor.view.dispatch(editor.state.tr.replaceSelection(new Slice(Fragment.from(paragraph), 0, 0)))
+    expect(findNodes(editor, 'live')).toHaveLength(1)
+  })
+
+  it('lets remote collaborators delete locked nodes', async () => {
+    const { left, right, disconnect } = await createCollaborativePair({ blocks: [Live] })
+    editors.push(left, right)
+    left.commands.setContent({ type: 'doc', content: [{ type: 'live', attrs: { lineId: 'x' } }, { type: 'paragraph' }] } as JSONContent)
+    await tick()
+    expect(findNodes(right, 'live')).toHaveLength(1)
+    const live = findNodes(left, 'live')[0]!
+    deleteNodeById(left, live.node.attrs.id)
+    await tick()
+    expect(findNodes(right, 'live')).toHaveLength(0)
+    disconnect()
+  })
+})

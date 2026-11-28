@@ -19,5 +19,6 @@ jobs:
       - run: yarn lint
       - run: yarn test
       - run: yarn build
+      - run: yarn test:types
       - run: npx playwright install --with-deps chromium
       - run: yarn test:e2e

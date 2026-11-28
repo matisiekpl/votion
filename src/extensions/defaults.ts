@@ -28,6 +28,7 @@ import { LinkClick } from './linkClick'
 import { UniqueIds } from './ids'
 import { HistoryBoundary } from './historyBoundary'
 import { AtomPosition } from './atomPosition'
+import { HeaderSlot } from './header'
 import { createProviderShim } from '../collaboration/provider'
 
 export const historyGroupDelay = 500
@@ -51,6 +52,7 @@ export interface CreateExtensionsOptions {
     zIndex?: () => number
   }
   onLinkClick?: () => ((event: LinkClickEvent) => void) | undefined
+  header?: HTMLElement | null
   extensions?: AnyExtension[]
 }
 
@@ -166,6 +168,7 @@ export function createExtensions(options: CreateExtensionsOptions): AnyExtension
     Origin,
     HistoryBoundary,
     AtomPosition,
+    HeaderSlot.configure({ element: options.header ?? null, afterTitle: withTitle }),
     Behavior.configure({ blocks: definitions, lockedNodes: options.lockedNodes ?? [], withTitle, trailingParagraph: !hasPinnedEnd }),
     BlockMove,
     Upload.configure({

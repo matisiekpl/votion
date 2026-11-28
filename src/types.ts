@@ -146,6 +146,30 @@ export interface VotionProps {
   zIndex?: number
 }
 
+export interface InlineAllow {
+  text?: boolean
+  mentionGroups?: string[]
+}
+
+export interface VotionInlineProps {
+  modelValue?: JSONContent | null
+  editable?: boolean
+  autofocus?: FocusPosition
+  placeholder?: string
+  allow?: InlineAllow
+  blocks?: import('./blocks/defineBlock').VotionBlock[]
+  theme?: Theme
+  locale?: 'en' | 'pl'
+  labels?: Partial<Labels>
+  extensions?: AnyExtension[]
+  bubbleMenu?: boolean
+  textColors?: ColorToken[]
+  highlightColors?: ColorToken[]
+  onLinkClick?: (event: LinkClickEvent) => void
+  teleportTo?: string | HTMLElement
+  zIndex?: number
+}
+
 export interface VotionExpose {
   editor: Editor | null
   focus: (position?: FocusPosition) => void

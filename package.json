@@ -50,6 +50,7 @@
     "build": "vite build",
     "build:demo": "vite build --config vite.demo.config.ts",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "test:types": "vue-tsc --noEmit -p tests/consumer/tsconfig.json && vue-tsc --noEmit -p tests/consumer/tsconfig.node.json",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",

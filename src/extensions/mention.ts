@@ -1,9 +1,11 @@
 import { Extension, type Editor, type Range } from '@tiptap/core'
-import Suggestion from '@tiptap/suggestion'
+import Suggestion, { findSuggestionMatch } from '@tiptap/suggestion'
 import { PluginKey } from '@tiptap/pm/state'
+import type { ResolvedPos } from '@tiptap/pm/model'
 import type { Component } from 'vue'
 import { createSuggestionRenderer } from '../floating/suggestion'
 import MentionList from '../components/MentionList.vue'
+import { allowsMentionGroup, getInlineAllow } from './inline'
 
 export interface MentionItem {
   id: string
@@ -36,6 +38,14 @@ export interface MentionOptions<Item extends MentionItem = MentionItem> {
   container?: string | HTMLElement
   zIndex?: number
   placeholder?: string
+}
+
+function matchTypedText($position: ResolvedPos) {
+  const query = ($position.nodeBefore?.isText ? ($position.nodeBefore.text ?? '') : '').trimStart()
+  if (!query) {
+    return null
+  }
+  return { range: { from: $position.pos - query.length, to: $position.pos }, query, text: query }
 }
 
 export function createMention<Item extends MentionItem = MentionItem>(options: MentionOptions<Item>) {
@@ -73,8 +83,9 @@ export function createMention<Item extends MentionItem = MentionItem>(options: M
           placement: 'bottom-start',
           offset: { mainAxis: 6 },
           dismissOnOutsideClick: true,
-          items: ({ query, signal }) => options.items(query, signal),
-          allow: ({ editor, state, range }) => editor.isEditable && !state.doc.resolve(range.from).parent.type.spec.code,
+          items: async ({ editor, query, signal }) => (await options.items(query, signal)).filter((item) => allowsMentionGroup(editor, item.group)),
+          allow: ({ editor, state, range }) => editor.isEditable && !state.doc.resolve(range.from).parent.type.spec.code && getInlineAllow(editor)?.mentionGroups?.length !== 0,
+          findSuggestionMatch: (trigger) => (getInlineAllow(this.editor)?.text === false ? matchTypedText(trigger.$position) : findSuggestionMatch(trigger)),
           command: ({ editor, range, props }) => {
             ;(options.insert ?? defaultInsert)({ editor, range, item: props })
             options.onSelect?.(props)

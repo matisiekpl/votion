@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
     :style="{ zIndex: context?.zIndex.value }"
   >
     <div class="votion-bubble__bar" role="toolbar">
-      <div class="votion-bubble__section">
+      <div v-if="turnIntoItems.length > 0" class="votion-bubble__section">
         <button type="button" class="votion-bubble__button votion-bubble__button--text" :aria-expanded="openPanel === 'turnInto'" @mousedown.prevent @click="toggle('turnInto')">
           <span>{{ activeTitle }}</span>
           <IconChevronDown :size="12" />
@@ -136,7 +136,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
       </div>
-      <span class="votion-bubble__divider" />
+      <span v-if="turnIntoItems.length > 0" class="votion-bubble__divider" />
       <div class="votion-bubble__section">
         <button
           type="button"

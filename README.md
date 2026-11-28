@@ -21,6 +21,7 @@
     <a href="#-features">Features</a> •
     <a href="#-installation">Installation</a> •
     <a href="#-usage">Usage</a> •
+    <a href="#️-single-line-field">Single-line field</a> •
     <a href="#-custom-blocks">Custom blocks</a> •
     <a href="#-collaboration">Collaboration</a> •
     <a href="#-development">Development</a> •
@@ -33,19 +34,21 @@
 
 ## ✨ Features
 
-- **Blocks**: text, headings 1–6, bulleted, numbered and to-do lists, toggle, quote, callout, code, divider, image with resize handles, video, file and YouTube.
-- **Slash menu**: blocks are grouped and ranked by title, then by keyword, with markdown shortcuts shown next to each item. Matching ignores case and diacritics, and hosts can add or replace items.
+- **Blocks**: text, headings 1–6, bulleted, numbered and to-do lists, toggle, quote, callout, code, divider, image, video, file and YouTube.
+- **Custom blocks**: `defineBlock()` adds atom, inline and nested blocks rendered by a Vue component.
+- **Slash menu**: search ignores case and diacritics, and hosts add or replace items.
 - **Markdown shortcuts**: `#`–`######`, `-`, `1.`, `[]`, `- [ ]`, `- [x]`, `>` or `"`, ` ``` ` and `---` create blocks while typing.
-- **Block selection**: a selection across several blocks, `Mod-A` and a click on the block grip highlight whole blocks, as in Notion. A click on a file, image, video or upload box selects the whole block, and images and videos are covered with the same highlight.
-- **Bubble menu**: changes the block type, sets bold, italic, underline, strike, code and links (`Mod-K`), and applies text and background colors as a single undo step.
-- **Block handle**: `+` adds a block below and the grip drags nested blocks. The block menu has a search field and changes the type or color of a block, duplicates (`Mod-D`), moves and deletes it. `Alt+Shift+↑/↓` moves a block with an animation.
-- **Custom blocks**: `defineBlock()` creates atom, inline or content blocks with a Vue component and typed attributes. A block can be pinned to the start or end of the document, sticky or locked, and can open a popover whose content the host supplies.
-- **Collaboration**: the host supplies a `Y.Doc`, an awareness instance and the user. Carets carry a name and a device label, and undo only reverts local changes.
-- **Uploads**: the image, video and file items in the slash menu insert an upload box that takes a dropped file or opens the file chooser. One handler serves the box, paste, drop and custom blocks. It reports progress, supports cancelling, and shows a placeholder that follows edits. The YouTube item inserts the same box with a link field. A file block has a download button.
-- **Callout icons**: an emoji picker with search in the editor locale, recently used emoji and category tabs. Emoji the system font cannot draw are hidden. The picker is exported as `EmojiPicker`, and its data loads from `emojibase-data` on first open.
-- **Stable format**: every block has an `id`, colors are stored as tokens, and unknown nodes are kept rather than dropped. Golden fixtures in `tests/fixtures` define the format for fotion.
-- **Styling**: one stylesheet with a light and a dark Notion palette. Every selector is scoped under `.votion` and outranks the host's element rules for headings, borders and `[contenteditable]`.
-- **Translations**: English and Polish are included, and any label can be overridden.
+- **Block selection**: a drag across blocks, `Mod-A`, the block grip and a click on media select whole blocks.
+- **Bubble menu**: bold, italic, underline, strike, code, links (`Mod-K`), text and background colors.
+- **Block handle**: adds, drags, duplicates, moves and deletes blocks and changes their type or color. `Alt+Shift+↑/↓` moves a block.
+- **Mentions**: `createMention()` adds an `@` list with groups and chips.
+- **Single-line field**: `VotionInline` edits one formatted line limited to text, chosen mention groups or both.
+- **Document fields**: the `header` slot places host components between the title and the content.
+- **Uploads**: an upload box with drag and drop, progress and cancelling.
+- **Callout icons**: an emoji picker with search, recent emoji and categories.
+- **Collaboration**: realtime editing on Yjs with named carets and undo of local changes.
+- **Themes**: light, dark and system.
+- **Translations**: English and Polish, with every label replaceable.
 
 ---
 
@@ -59,7 +62,7 @@ yarn add votion @tiptap/core @tiptap/pm @tiptap/vue-3 vue yjs y-protocols
 import 'votion/style.css'
 ```
 
-`@tiptap/*`, `vue`, `yjs` and `y-protocols` are peer dependencies, so the host keeps a single copy of ProseMirror and Yjs. Importing votion during SSR is safe, because the editor is created in `onMounted`.
+`@tiptap/*`, `vue`, `yjs` and `y-protocols` are peer dependencies.
 
 ## 🚀 Usage
 
@@ -81,7 +84,21 @@ const upload: UploadHandler = async (file, { onProgress, signal }) => {
 </template>
 ```
 
-`v-model` carries Tiptap JSON. The editor emits once per change and ignores the echo when the parent passes the same value back. A value changed by the parent replaces the content without emitting and without an undo entry.
+`v-model` carries Tiptap JSON. A value set by the parent replaces the content without an undo entry.
+
+## ✏️ Single-line field
+
+```vue
+<VotionInline v-model="diagnoses" placeholder="Empty" :extensions="[terms]" :allow="{ mentionGroups: ['disease'] }" @submit="save" />
+<VotionInline v-model="drugs" placeholder="Empty" :extensions="[terms]" :allow="{ text: false, mentionGroups: ['drug'] }" @submit="save" />
+```
+
+- **One line**: `Enter` emits `submit` with the JSON and leaves the field. Pasted lines are joined with spaces.
+- **Formatting**: the bubble menu offers marks, links and colors.
+- **`allow.mentionGroups`**: the mention list shows only items whose `group` is listed; `[]` turns mentions off.
+- **`allow.text: false`**: typing searches mentions without `@`, and text that did not become a chip is removed on `Enter` and on blur.
+- **Props**: `modelValue`, `editable`, `autofocus`, `placeholder`, `allow`, `blocks`, `extensions`, `bubbleMenu`, `textColors`, `highlightColors`, `onLinkClick`, `theme`, `locale`, `labels`, `teleportTo`, `zIndex`.
+- **Events**: `update:modelValue`, `submit`, `focus`, `blur`, `ready`.
 
 ## 🧩 Custom blocks
 
@@ -123,7 +140,7 @@ const block = useBlock()
 </template>
 ```
 
-The popover content belongs to the host. votion positions it under the node, keeps it inside the viewport, and closes it on `Esc`, on an outside click or when the node disappears:
+The host renders the popover in the `#node-popover` slot. It opens under the node and closes on `Esc`, an outside click or when the node disappears:
 
 ```vue
 <VotionEditor v-model="content" :blocks="[Person]">
@@ -133,7 +150,7 @@ The popover content belongs to the host. votion positions it under the node, kee
 </VotionEditor>
 ```
 
-Blocks are passed as `:blocks="[Recorder, Person]"`. The block name and attributes are the contract with fotion, so every client must register the same blocks.
+Blocks are passed as `:blocks="[Recorder, Person]"`, and every client of a shared document registers the same blocks.
 
 When a node has no registered block:
 - **Without collaboration**: the node is shown as an `unsupported` placeholder and returned unchanged in `v-model`.
@@ -189,7 +206,7 @@ Every function accepts `{ history: false }` and `{ meta }`, and none of them nee
 />
 ```
 
-- **Transport**: votion does not connect to anything. The host moves Yjs updates over its own WebSocket, which can encrypt them end to end.
+- **Transport**: the host moves Yjs updates over its own connection.
 - **Initial sync**: `synced` (a boolean or a `Ref<boolean>`) delays block id assignment until the initial state arrives.
 - **Carets**: `renderCaretLabel(user)` replaces the default label, which reads `Anna · PHONE`.
 - **Document switch**: passing a different `document` recreates the editor and drops the undo history.
@@ -197,7 +214,7 @@ Every function accepts `{ history: false }` and `{ meta }`, and none of them nee
 
 ## ↩️ Undo/redo
 
-The same rules apply with and without collaboration, and the unit tests run in both modes:
+The same rules apply with and without collaboration:
 
 - **Typing**: keystrokes less than 500 ms apart form one step. `Enter`, any other change to the block structure and typing in another block start a new step, so undo removes one line at a time.
 - **Single steps**: each of these is one undo step: a slash command together with its `/query`, turning a block into another type, a color change, a block move, duplicating or deleting a block, a paste, a mention, an uploaded file and a checkbox toggle.
@@ -207,13 +224,13 @@ The same rules apply with and without collaboration, and the unit tests run in b
 - **Selection**: after undo or redo, the selection returns to the changed block.
 - **Redo**: a new change clears the redo stack.
 - **Uploads**: an upload that finishes after its anchor was undone or deleted is inserted at the mapped position, and its placeholder does not come back on undo.
-- **Concurrent moves**: Yjs has no move operation, so a block move is a delete followed by an insert that keeps the block `id`. A concurrent edit inside a moved block converges on every client, but it can land in the neighbouring block.
+- **Concurrent moves**: a block move keeps the block `id`. A concurrent edit inside a moved block can land in the neighbouring block.
 - **Toggles**: the open or closed state of a toggle is local to the device and is not stored.
 
 ## 🎨 Theming and i18n
 
 - **Theme**: `theme` accepts `auto` (follows a `.dark` class on an ancestor), `light`, `dark` or `system`.
-- **Colors**: the palette is fixed. Colors are stored as tokens (`default`, `gray`, `brown`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`, `red`), and `textColors` and `highlightColors` limit which ones the pickers offer.
+- **Colors**: colors are stored as tokens (`default`, `gray`, `brown`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`, `red`), and `textColors` and `highlightColors` limit the pickers.
 - **Labels**: `locale` is `en` or `pl`, and `labels` overrides single strings.
 - **Popups**: `teleportTo` and `zIndex` place menus above host dialogs.
 
@@ -247,7 +264,7 @@ The same rules apply with and without collaboration, and the unit tests run in b
 
 Exposed: `editor`, `focus()`, `blur()`, `getJSON()`, `getHTML()`, `getMarkdown()`, `getText()`, `setContent(content, { format })`, `clear()`, `undo()`, `redo()`, `canUndo`, `canRedo`.
 
-Slots: `toolbar`, `bubble-menu`, `node-popover` (`{ node, type, attrs, editor, update, remove, close }`), `overlay`, `empty`, `loading`.
+Slots: `header` (between the title and the content, or at the top without a title), `toolbar`, `bubble-menu`, `node-popover` (`{ node, type, attrs, editor, update, remove, close }`), `overlay`, `empty`, `loading`.
 
 Commands added to Tiptap: `moveBlockUp`, `moveBlockDown`, `duplicateBlock`, `deleteBlock`, `setTextColor`, `setHighlight`, `setVideo`. `exportMarkdown(editor)` returns markdown without `&nbsp;` placeholders for empty lines.
 
@@ -259,9 +276,8 @@ yarn dev        # demo on http://localhost:5199
 yarn test       # unit tests (Vitest)
 yarn test:e2e   # behaviour tests (Playwright, starts the demo)
 yarn typecheck && yarn lint && yarn build
+yarn test:types # package types as a consumer sees them, after build
 ```
-
-`UPDATE_GOLDEN=1 yarn test` rewrites the golden markdown and HTML fixtures. `README_SCREENSHOT=1 yarn test:e2e e2e/screenshot.spec.ts` regenerates the screenshot.
 
 ## 📄 License
 

@@ -2,6 +2,7 @@ import './styles/votion.css'
 import VotionEditor from './components/Editor.vue'
 
 export { VotionEditor }
+export { default as VotionInline } from './components/Inline.vue'
 export { default as EmojiPicker } from './components/EmojiPicker.vue'
 export { loadEmojiGroups, type EmojiCategory, type EmojiEntry, type EmojiGroup } from './emoji/data'
 export default VotionEditor

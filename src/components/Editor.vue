@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Editor, EditorContent } from '@tiptap/vue-3'
 import { getHTMLFromFragment, type JSONContent, type Range } from '@tiptap/core'
-import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, onUnmounted, provide, ref, shallowRef, toRef, watch } from 'vue'
+import { computed, getCurrentInstance, nextTick, onMounted, onUnmounted, provide, ref, shallowRef, toRef, watch } from 'vue'
 import type { HistoryState, SelectionPayload, TransactionPayload, UploadError, UploadKind, VotionProps } from '../types'
 import { resolveLabels } from '../i18n'
 import { createExtensions } from '../extensions/defaults'
@@ -14,6 +14,7 @@ import { mergeEditorProps } from '../extensions/editorProps'
 import { exportMarkdown } from '../format/markdown'
 import { colorTokens } from '../colors'
 import { votionContextKey } from './context'
+import { useThemeClass } from './theme'
 import BubbleMenu from './BubbleMenu.vue'
 import BlockHandle from './BlockHandle.vue'
 import NodePopover from './NodePopover.vue'
@@ -65,28 +66,21 @@ const emit = defineEmits<{
 
 const instance = getCurrentInstance()
 const editor = shallowRef<Editor | null>(null)
+const header = shallowRef<HTMLElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 const popoverTarget = shallowRef<PopoverTarget | null>(null)
 const canUndo = ref(false)
 const canRedo = ref(false)
-const prefersDark = ref(false)
 const empty = ref(true)
 const pendingKind = ref<UploadKind>('image')
 const pendingRange = ref<Range | undefined>(undefined)
 let lastEmitted: JSONContent | null = null
-let mediaQuery: MediaQueryList | null = null
 
 const labels = computed(() => resolveLabels(props.locale, props.labels))
 const commands = computed(() =>
   resolveCommands([...createDefaultCommands(labels.value), ...createBlockCommands(props.blocks, labels.value, props.locale)], props.slashCommands),
 )
-const themeClass = computed(() => {
-  if (props.theme === 'auto') {
-    return ''
-  }
-  const dark = props.theme === 'dark' || (props.theme === 'system' && prefersDark.value)
-  return dark ? 'votion--dark' : 'votion--light'
-})
+const themeClass = useThemeClass(() => props.theme)
 
 provide(votionContextKey, {
   labels,
@@ -178,6 +172,11 @@ function emitDerived(current: Editor) {
 }
 
 function createEditor(previous: JSONContent | null) {
+  if (instance?.slots.header && !header.value) {
+    header.value = document.createElement('div')
+    header.value.className = 'votion-header'
+    header.value.contentEditable = 'false'
+  }
   const current = new Editor({
     extensions: createExtensions({
       labels: labels.value,
@@ -198,6 +197,7 @@ function createEditor(previous: JSONContent | null) {
         zIndex: () => props.zIndex,
       },
       onLinkClick: () => props.onLinkClick,
+      header: header.value,
       extensions: props.extensions,
     }),
     editable: props.editable,
@@ -288,21 +288,8 @@ function onFilesChosen(event: Event) {
 }
 
 
-const onSystemTheme = (event: MediaQueryListEvent) => {
-  prefersDark.value = event.matches
-}
-
 onMounted(() => {
-  if (typeof window !== 'undefined' && window.matchMedia) {
-    mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-    prefersDark.value = mediaQuery.matches
-    mediaQuery.addEventListener('change', onSystemTheme)
-  }
   createEditor(null)
-})
-
-onBeforeUnmount(() => {
-  mediaQuery?.removeEventListener('change', onSystemTheme)
 })
 
 onUnmounted(() => {
@@ -405,6 +392,9 @@ defineExpose({
       </slot>
       <BlockHandle v-if="blockHandle && editable" :editor="editor" :commands="commands" />
       <EditorContent :editor="editor" class="votion-editor" />
+      <Teleport v-if="header" :to="header">
+        <slot name="header" :editor="editor" />
+      </Teleport>
       <NodePopover v-if="popoverTarget && $slots['node-popover']" :editor="editor" :target="popoverTarget" @close="closePopover">
         <template #default="scope">
           <slot name="node-popover" v-bind="scope" />

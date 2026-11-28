@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from 'vue'
-import { VotionEditor, connectLocalPeers, createLocalPeer, createMention, type JSONContent, type Theme, type UploadError } from '../src'
+import { VotionEditor, VotionInline, connectLocalPeers, createLocalPeer, createMention, type JSONContent, type Theme, type UploadError } from '../src'
 import { demoBlocks } from './blocks'
 import { initialContent } from './content'
 import { demoUpload } from './upload'
@@ -47,6 +47,14 @@ const collaborationA = { document: peerA.document, awareness: peerA.awareness, f
 const collaborationB = { document: peerB.document, awareness: peerB.awareness, field: 'demo', user: { name: 'Anna', color: '#d9730d', kind: 'PHONE' } }
 
 const json = computed(() => JSON.stringify(content.value, null, 2))
+const fields = [
+  { id: 'note', label: 'Note', allow: { mentionGroups: [] } },
+  { id: 'owner', label: 'Owner', allow: { text: false, mentionGroups: ['People'] } },
+  { id: 'reviewers', label: 'Reviewers', allow: {} },
+]
+const fieldValues = ref<Record<string, JSONContent | null>>({ note: null, owner: null, reviewers: null })
+const submitted = ref('')
+const visit = ref<JSONContent>({ type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Visit' }] }, { type: 'paragraph' }] })
 const dark = computed(() => theme.value === 'dark' || (theme.value !== 'light' && prefersDark.value))
 
 const onColorSchemeChange = (event: MediaQueryListEvent) => {
@@ -109,6 +117,35 @@ function onUploadError(error: UploadError) {
             <pre data-testid="json">{{ json }}</pre>
           </details>
         </aside>
+      </div>
+    </section>
+
+    <section class="demo__section" data-testid="inline-section">
+      <div class="demo__toolbar">
+        <h2>Document fields</h2>
+        <span class="demo__hint" data-testid="inline-submitted">{{ submitted }}</span>
+      </div>
+      <div class="demo__editor" data-testid="visit-editor">
+        <VotionEditor v-model="visit" with-title :theme="theme" :locale="locale" :editable="editable" :blocks="demoBlocks" :extensions="extensions">
+          <template #header>
+            <div class="demo__fields">
+              <div v-for="field in fields" :key="field.id" class="demo__field" :data-testid="`field-${field.id}`">
+                <span class="demo__field-label">{{ field.label }}</span>
+                <VotionInline
+                  v-model="fieldValues[field.id]"
+                  placeholder="Empty"
+                  :allow="field.allow"
+                  :theme="theme"
+                  :locale="locale"
+                  :editable="editable"
+                  :blocks="demoBlocks"
+                  :extensions="extensions"
+                  @submit="submitted = `${field.label}: ${$event.content?.[0]?.content?.length ?? 0} nodes`"
+                />
+              </div>
+            </div>
+          </template>
+        </VotionEditor>
       </div>
     </section>
 

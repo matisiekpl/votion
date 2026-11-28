@@ -119,6 +119,25 @@ body {
   background: #191919;
 }
 
+.demo__fields {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(127, 127, 127, 0.2);
+}
+
+.demo__field {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  align-items: center;
+  min-height: 34px;
+}
+
+.demo__field-label {
+  font-size: 14px;
+  opacity: 0.6;
+}
+
 .demo__peer-bar {
   display: flex;
   gap: 6px;

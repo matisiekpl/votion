@@ -12,7 +12,12 @@ const external = [
 export default defineConfig({
   plugins: [
     vue(),
-    dts({ tsconfigPath: './tsconfig.build.json', entryRoot: 'src', insertTypesEntry: false }),
+    dts({
+      tsconfigPath: './tsconfig.build.json',
+      entryRoot: 'src',
+      bundleTypes: true,
+      beforeWriteFile: (filePath, content) => ({ filePath, content: content.replace(/(['"])prosemirror-(model|state|view|transform)\1/g, "'@tiptap/pm/$2'") }),
+    }),
   ],
   build: {
     lib: {

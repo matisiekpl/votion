@@ -9,6 +9,7 @@ import { createCollaborativePair, createTestEditor, paragraphs, tick } from './h
 const Recorder = defineBlock({ name: 'recorder', placement: 'pinned-end', locked: true })
 const Banner = defineBlock({ name: 'banner', placement: 'pinned-start' })
 const Live = defineBlock({ name: 'live', attrs: { lineId: { default: null, type: 'string' } }, locked: true })
+const Dictation = defineBlock({ name: 'dictation', pinnedNeighbour: true })
 
 let editors: Editor[] = []
 
@@ -18,7 +19,7 @@ afterEach(() => {
 })
 
 async function make(options: Parameters<typeof createTestEditor>[0] = {}) {
-  const editor = await createTestEditor({ blocks: [Recorder, Banner, Live], ...options })
+  const editor = await createTestEditor({ blocks: [Recorder, Banner, Live, Dictation], ...options })
   editors.push(editor)
   return editor
 }
@@ -47,6 +48,24 @@ describe('pinned blocks', () => {
   it('puts an editable paragraph before the pinned end block', async () => {
     const editor = await make({ content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a' }] }, { type: 'horizontalRule' }] } })
     expect(types(editor).slice(-3)).toEqual(['horizontalRule', 'paragraph', 'recorder'])
+  })
+
+  it('accepts a pinned neighbour block before the pinned end block', async () => {
+    const editor = await make({ content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a' }] }, { type: 'dictation' }] } })
+    expect(types(editor).slice(-3)).toEqual(['paragraph', 'dictation', 'recorder'])
+    editor.commands.insertContentAt(editor.state.doc.content.size - 1, { type: 'dictation' })
+    expect(types(editor).slice(-3)).toEqual(['dictation', 'dictation', 'recorder'])
+  })
+
+  it('marks the paragraph placeholder visible when only pinned blocks surround it', async () => {
+    const visible = (editor: Editor) => Array.from(editor.view.dom.querySelectorAll('.votion-placeholder-visible')).map((element) => element.tagName.toLowerCase())
+    const empty = await make({ content: paragraphs('') })
+    expect(types(empty)).toEqual(['banner', 'paragraph', 'recorder'])
+    expect(visible(empty)).toEqual(['p'])
+    const filled = await make({ content: paragraphs('a') })
+    expect(visible(filled)).toEqual([])
+    const titled = await make({ withTitle: true, content: { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Title' }] }, { type: 'paragraph' }] } })
+    expect(visible(titled)).toEqual(['p'])
   })
 
   it('places pinned-start after the title in title mode', async () => {

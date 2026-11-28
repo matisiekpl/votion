@@ -261,6 +261,13 @@ test.describe('notion behaviours', () => {
     await expect(editor).not.toContainText('Can we move')
   })
 
+  test('shows the placeholder of an empty document without focus', async ({ page }) => {
+    await openDemo(page)
+    const placeholder = (locator: import('@playwright/test').Locator) => locator.evaluate((element) => getComputedStyle(element, '::before').content)
+    expect(await placeholder(page.getByTestId('peer-a').locator('.votion-content p').first())).toContain('Write')
+    expect(await placeholder(page.getByTestId('field-note').locator('.votion-content p'))).toBe('"Empty"')
+  })
+
   test('starts a document without a title with any block', async ({ page }) => {
     await openDemo(page)
     const peer = page.getByTestId('peer-a').locator('.votion-content')

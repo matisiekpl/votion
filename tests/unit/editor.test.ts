@@ -205,3 +205,23 @@ describe('VotionEditor component', () => {
     disconnect()
   })
 })
+
+describe('block stopEvent', () => {
+  const view = { render: () => h('span', 'badge') }
+  const Plain = defineBlock({ name: 'plainBadge', kind: 'inline', component: view })
+  const Clickable = defineBlock({ name: 'clickBadge', kind: 'inline', component: view, stopEvent: (event) => event.type === 'click' })
+
+  it('stops every event on an atom by default and follows the definition when given', async () => {
+    const { exposed } = await render({
+      blocks: [Plain, Clickable],
+      modelValue: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'plainBadge' }, { type: 'clickBadge' }] }] },
+    })
+    const stops = (position: number, type: string) => {
+      const element = exposed.editor.view.nodeDOM(position) as { pmViewDesc?: { stopEvent: (event: Event) => boolean } }
+      return element.pmViewDesc!.stopEvent(new MouseEvent(type))
+    }
+    expect([stops(1, 'mousedown'), stops(1, 'click')]).toEqual([true, true])
+    expect([stops(2, 'mousedown'), stops(2, 'click')]).toEqual([false, true])
+  })
+})
+

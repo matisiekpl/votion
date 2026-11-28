@@ -7,7 +7,8 @@ const content = ref<JSONContent | null>(null)
 const allow: InlineAllow = { text: false, mentionGroups: ['drug'] }
 const items: MentionItem[] = [{ id: 'a', label: 'Aspirin', group: 'drug' }]
 const terms = createMention({ name: 'term', char: '@', items: () => items })
-const Chip = defineBlock({ name: 'chip', kind: 'inline', attrs: { label: { default: '' } } })
+const Chip = defineBlock({ name: 'chip', kind: 'inline', attrs: { label: { default: '' } }, stopEvent: (event) => event.type === 'click' })
+const Dictation = defineBlock({ name: 'dictation', pinnedNeighbour: true })
 const block = useBlock()
 const label: unknown = block.attrs.value.label
 function save(value: JSONContent) {
@@ -18,7 +19,7 @@ createMention({ name: 'x', char: '@', items: () => [], unknownOption: true })
 </script>
 
 <template>
-  <VotionEditor v-model="content" with-title theme="system" locale="pl" :blocks="[Chip]" :extensions="[terms]" @update:title="(title: string) => title.toUpperCase()">
+  <VotionEditor v-model="content" with-title theme="system" locale="pl" :blocks="[Chip, Dictation]" :extensions="[terms]" @update:title="(title: string) => title.toUpperCase()">
     <template #header="{ editor }">
       <VotionInline v-model="content" :allow="allow" placeholder="Pusto" :extensions="[terms]" :editable="!!editor" @submit="save" />
     </template>

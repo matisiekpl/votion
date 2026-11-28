@@ -720,7 +720,8 @@
   content: none;
 }
 
-.votion .votion-content p.is-editor-empty:first-child::before,
+.votion .votion-content p.is-empty.votion-placeholder-visible::before,
+.votion .votion-inline__content p.is-empty::before,
 .votion.votion--with-title .votion-content > :first-child.is-empty::before {
   content: attr(data-placeholder);
 }

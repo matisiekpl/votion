@@ -49,6 +49,7 @@
     "dev": "vite --config vite.demo.config.ts",
     "build": "vite build",
     "build:demo": "vite build --config vite.demo.config.ts",
+    "prepare": "vite build",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
     "test:types": "vue-tsc --noEmit -p tests/consumer/tsconfig.json && vue-tsc --noEmit -p tests/consumer/tsconfig.node.json",
     "lint": "eslint .",

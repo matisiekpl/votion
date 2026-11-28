@@ -66,10 +66,12 @@ export interface BlockDefinition {
   attrs?: Record<string, BlockAttribute>
   component?: Component
   placement?: BlockPlacement
+  pinnedNeighbour?: boolean
   sticky?: BlockSticky
   locked?: boolean
   draggable?: boolean
   selectable?: boolean
+  stopEvent?: (event: Event) => boolean
   slash?: BlockSlashOptions
   menu?: BlockMenuAction[]
   renderText?: (attributes: Record<string, any>) => string
@@ -86,6 +88,7 @@ export interface ResolvedBlockDefinition extends BlockDefinition {
   content: BlockContent
   attrs: Record<string, BlockAttribute>
   placement: BlockPlacement
+  pinnedNeighbour: boolean
   sticky: BlockSticky
   locked: boolean
   draggable: boolean
@@ -154,6 +157,7 @@ function resolveDefinition(definition: BlockDefinition): ResolvedBlockDefinition
     content,
     attrs: definition.attrs ?? {},
     placement: kind === 'inline' ? 'flow' : (definition.placement ?? 'flow'),
+    pinnedNeighbour: definition.pinnedNeighbour ?? false,
     sticky: kind === 'inline' ? false : (definition.sticky ?? false),
     locked,
     draggable: !locked && (definition.draggable ?? kind === 'block'),
@@ -237,7 +241,7 @@ export function defineBlock(input: BlockDefinition): VotionBlock {
         return null
       }
       return VueNodeViewRenderer(createBlockView(definition), {
-        stopEvent: isAtom ? () => true : undefined,
+        stopEvent: definition.stopEvent ? ({ event }) => definition.stopEvent!(event) : isAtom ? () => true : undefined,
       })
     },
   })

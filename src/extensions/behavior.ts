@@ -3,6 +3,7 @@ import { isChangeOrigin } from '@tiptap/extension-collaboration'
 import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model'
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
 import type { ResolvedBlockDefinition } from '../blocks/defineBlock'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { inheritHistory } from './ids'
 
 export interface BehaviorOptions {
@@ -67,8 +68,8 @@ function nestedPositions(doc: ProseMirrorNode, name: string): number[] {
   return positions
 }
 
-function isEditableNeighbour(node: ProseMirrorNode | null | undefined): boolean {
-  return !!node && node.isTextblock
+function isEditableNeighbour(node: ProseMirrorNode | null | undefined, neighbours: Set<string>): boolean {
+  return !!node && (node.isTextblock || neighbours.has(node.type.name))
 }
 
 function enforcePinned(
@@ -76,6 +77,7 @@ function enforcePinned(
   schema: Schema,
   definition: ResolvedBlockDefinition,
   withTitle: boolean,
+  neighbours: Set<string>,
 ): boolean {
   const type = schema.nodes[definition.name]
   const paragraph = schema.nodes.paragraph
@@ -138,13 +140,13 @@ function enforcePinned(
   if (definition.placement === 'pinned-end') {
     const previous = index > 0 ? doc.child(index - 1) : null
     const previousIsTitle = withTitle && index - 1 === 0
-    if (!isEditableNeighbour(previous) || previousIsTitle) {
+    if (!isEditableNeighbour(previous, neighbours) || previousIsTitle) {
       transaction.insert(positionOfIndex(doc, index), paragraph.create())
       changed = true
     }
   } else {
     const next = index + 1 < doc.childCount ? doc.child(index + 1) : null
-    if (!isEditableNeighbour(next)) {
+    if (!isEditableNeighbour(next, neighbours)) {
       transaction.insert(positionOfIndex(doc, index + 1), paragraph.create())
       changed = true
     }
@@ -174,10 +176,11 @@ export function applyPinnedBlocks(state: EditorState, blocks: ResolvedBlockDefin
   if (pinned.length === 0) {
     return null
   }
+  const neighbours = new Set(blocks.filter((block) => block.pinnedNeighbour).map((block) => block.name))
   const transaction = state.tr
   let changed = false
   for (const definition of pinned) {
-    changed = enforcePinned(transaction, state.schema, definition, withTitle) || changed
+    changed = enforcePinned(transaction, state.schema, definition, withTitle, neighbours) || changed
   }
   if (!changed) {
     return null
@@ -188,6 +191,23 @@ export function applyPinnedBlocks(state: EditorState, blocks: ResolvedBlockDefin
 }
 
 const behaviorKey = new PluginKey('votionBehavior')
+
+function emptyDocumentPlaceholder(doc: ProseMirrorNode, withTitle: boolean, pinned: Set<string>): DecorationSet {
+  let first: number | null = null
+  let empty = true
+  doc.forEach((node, offset, index) => {
+    if ((withTitle && index === 0) || pinned.has(node.type.name)) {
+      return
+    }
+    empty = empty && node.type.name === 'paragraph' && node.content.size === 0
+    first = first ?? offset
+  })
+  if (!empty || first === null) {
+    return DecorationSet.empty
+  }
+  const node = doc.nodeAt(first)!
+  return DecorationSet.create(doc, [Decoration.node(first, first + node.nodeSize, { class: 'votion-placeholder-visible' })])
+}
 
 export const Behavior = Extension.create<BehaviorOptions, BehaviorStorage>({
   name: 'votionBehavior',
@@ -229,9 +249,13 @@ export const Behavior = Extension.create<BehaviorOptions, BehaviorStorage>({
   addProseMirrorPlugins() {
     const storage = this.storage
     const options = this.options
+    const pinnedNames = new Set(options.blocks.filter((block) => block.placement !== 'flow').map((block) => block.name))
     return [
       new Plugin({
         key: behaviorKey,
+        props: {
+          decorations: (state) => emptyDocumentPlaceholder(state.doc, options.withTitle, pinnedNames),
+        },
         filterTransaction: (transaction, state) => {
           if (!transaction.docChanged || transaction.getMeta(allowLockedMeta) || isChangeOrigin(transaction)) {
             return true

@@ -64,7 +64,7 @@ yarn add votion @tiptap/core @tiptap/pm @tiptap/vue-3 vue yjs y-protocols
 import 'votion/style.css'
 ```
 
-`@tiptap/*`, `vue`, `yjs` and `y-protocols` are peer dependencies.
+`@tiptap/*`, `vue`, `yjs` and `y-protocols` are peer dependencies. `yarn add github:matisiekpl/votion` installs the latest `main`; the package builds itself on install.
 
 ## 🚀 Usage
 
@@ -167,9 +167,11 @@ When a node has no registered block:
 | `attrs` | `{ name: { default, type? } }`, where `type` is `string`, `number`, `boolean` or `json` and controls the HTML encoding |
 | `component` | Vue node view that reads its context through `useBlock()` |
 | `placement` | `'flow'`, `'pinned-start'` or `'pinned-end'`; a pinned block is single, inserted when missing and kept next to an editable paragraph |
+| `pinnedNeighbour` | the block can stand next to a pinned block in place of the editable paragraph |
 | `sticky` | `false`, `'top'` or `'bottom'` |
 | `locked` | user edits cannot delete or drag the block; the node API can |
 | `draggable`, `selectable` | ProseMirror flags |
+| `stopEvent` | `(event) => boolean`; events the block handles itself. Atoms stop every event by default |
 | `slash` | slash menu entry with `title`, `description`, `icon`, `keywords`, `group` and `onInsert`; `title` and `description` accept a string or `{ en, pl, … }` |
 | `menu` | extra block menu actions `{ id, label, icon, run }`; `label` accepts a string or `{ en, pl, … }` |
 | `renderText`, `markdown.serialize`, `html.tag` | plain text, markdown and HTML output |

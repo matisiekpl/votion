@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useBlock } from './BlockView'
 import { useLabels, useVotionContext } from '../components/context'
 import { useFloating } from '../floating/useFloating'
+import { useDismiss } from '../floating/useDismiss'
 import { formatDate } from '../extensions/dates'
 import DatePicker from '../components/DatePicker.vue'
 
@@ -25,29 +26,7 @@ function onClear() {
   block.remove()
 }
 
-function onOutsidePointer(event: PointerEvent) {
-  const target = event.target as Node
-  if (open.value && !chip.value?.contains(target) && !picker.value?.contains(target)) {
-    open.value = false
-  }
-}
-
-function onKeyDown(event: KeyboardEvent) {
-  if (open.value && event.key === 'Escape') {
-    event.preventDefault()
-    open.value = false
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('pointerdown', onOutsidePointer, true)
-  document.addEventListener('keydown', onKeyDown, true)
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onOutsidePointer, true)
-  document.removeEventListener('keydown', onKeyDown, true)
-})
+useDismiss(open, () => [chip.value, picker.value])
 </script>
 
 <template>

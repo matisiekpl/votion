@@ -1,20 +1,7 @@
 import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 import type { Editor, JSONContent } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
-import {
-  computed,
-  defineComponent,
-  h,
-  inject,
-  onBeforeUnmount,
-  provide,
-  ref,
-  shallowRef,
-  watch,
-  type ComputedRef,
-  type InjectionKey,
-  type Ref,
-} from 'vue'
+import { computed, defineComponent, h, inject, onBeforeUnmount, provide, ref, shallowRef, toRaw, type ComputedRef, type InjectionKey, type Ref, watch } from 'vue'
 import type { ResolvedBlockDefinition } from './defineBlock'
 import { getLastOrigin } from '../extensions/origin'
 import { getUploader, type UploadTask } from '../extensions/upload'
@@ -65,14 +52,14 @@ export function createBlockView(definition: ResolvedBlockDefinition) {
     props: nodeViewProps,
     setup(props) {
       const editor = props.editor
-      const node = shallowRef(props.node)
+      const node = shallowRef(toRaw(props.node))
       const editable = ref(editor.isEditable)
       const remote = ref(false)
 
       watch(
         () => props.node,
         (next) => {
-          node.value = next
+          node.value = toRaw(next)
           remote.value = getLastOrigin(editor.state) === 'remote'
         },
       )

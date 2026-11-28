@@ -73,4 +73,18 @@ test.describe('date mentions', () => {
     await expect(due.locator('.votion-date__chip')).toHaveText('@Tomorrow')
     await expect(page.getByTestId('inline-submitted')).toContainText('Due')
   })
+
+  test('opens the calendar from an empty date-only field', async ({ page }) => {
+    await page.goto('/')
+    const due = page.getByTestId('field-due').locator('.votion-content')
+    await due.locator('p').click()
+    const picker = page.getByTestId('date-picker')
+    await expect(picker).toBeVisible()
+    await picker.locator(`[data-date="${dateValue(1)}"]`).click()
+    await expect(picker).toHaveCount(0)
+    await expect(due.locator('.votion-date__chip')).toHaveText('@Tomorrow')
+    await due.locator('.votion-date__chip').click()
+    await expect(page.getByTestId('date-picker')).toHaveCount(1)
+    await expect(page.getByTestId('date-picker').locator('[aria-selected=true]')).toHaveAttribute('data-date', dateValue(1))
+  })
 })

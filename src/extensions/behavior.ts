@@ -1,7 +1,7 @@
 import { Extension } from '@tiptap/core'
 import { isChangeOrigin } from '@tiptap/extension-collaboration'
 import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model'
-import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state'
+import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
 import type { ResolvedBlockDefinition } from '../blocks/defineBlock'
 import { inheritHistory } from './ids'
 
@@ -205,6 +205,25 @@ export const Behavior = Extension.create<BehaviorOptions, BehaviorStorage>({
       ...this.options.lockedNodes,
       ...this.options.blocks.filter((block) => block.locked).map((block) => block.name),
     ])
+  },
+
+  addKeyboardShortcuts() {
+    return {
+      'Mod-a': ({ editor }) => {
+        const { doc, selection } = editor.state
+        const titleSize = doc.firstChild?.nodeSize ?? 0
+        if (!this.options.withTitle || !titleSize) {
+          return false
+        }
+        if (selection.$head.pos < titleSize) {
+          return editor.commands.setTextSelection({ from: 1, to: titleSize - 1 })
+        }
+        if (titleSize < doc.content.size) {
+          editor.view.dispatch(editor.state.tr.setSelection(TextSelection.between(doc.resolve(titleSize), doc.resolve(doc.content.size))))
+        }
+        return true
+      },
+    }
   },
 
   addProseMirrorPlugins() {

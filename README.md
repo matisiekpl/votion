@@ -38,7 +38,7 @@
 - **Custom blocks**: `defineBlock()` adds atom, inline and nested blocks rendered by a Vue component.
 - **Slash menu**: search ignores case and diacritics, and hosts add or replace items.
 - **Markdown shortcuts**: `#`–`######`, `-`, `1.`, `[]`, `- [ ]`, `- [x]`, `>` or `"`, ` ``` ` and `---` create blocks while typing.
-- **Block selection**: a drag across blocks, `Mod-A`, the block grip and a click on media select whole blocks.
+- **Block selection**: a drag across blocks, `Mod-A`, the block grip and a click on media select whole blocks. With a title, `Mod-A` selects the title or the content, depending on where the caret is.
 - **Bubble menu**: bold, italic, underline, strike, code, links (`Mod-K`), text and background colors.
 - **Block handle**: adds, drags, duplicates, moves and deletes blocks and changes their type or color. `Alt+Shift+↑/↓` moves a block.
 - **Mentions**: `createMention()` adds an `@` list with groups and chips.

@@ -4,7 +4,7 @@ import type { JSONContent } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import StarterKit from '@tiptap/starter-kit'
 import { Placeholder } from '@tiptap/extensions'
-import { computed, onMounted, onUnmounted, provide, shallowRef, toRef, watch } from 'vue'
+import { computed, onMounted, onUnmounted, provide, ref, shallowRef, toRef, watch } from 'vue'
 import type { FocusPosition, VotionInlineProps } from '../types'
 import { Highlight, TextColor, VotionLink } from '../extensions/marks'
 import { LinkClick } from '../extensions/linkClick'
@@ -17,6 +17,9 @@ import { colorTokens } from '../colors'
 import { votionContextKey } from './context'
 import { useThemeClass } from './theme'
 import BubbleMenu from './BubbleMenu.vue'
+import DatePicker from './DatePicker.vue'
+import { useFloating } from '../floating/useFloating'
+import { useDismiss } from '../floating/useDismiss'
 
 const props = withDefaults(defineProps<VotionInlineProps>(), {
   modelValue: null,
@@ -48,6 +51,23 @@ const emit = defineEmits<{
 
 const editor = shallowRef<Editor | null>(null)
 const labels = computed(() => resolveLabels(props.locale, props.labels))
+const root = ref<HTMLElement | null>(null)
+const picker = ref<HTMLElement | null>(null)
+const pickerOpen = ref(false)
+const datesOnly = computed(() => props.dateMentions && props.allow.text === false && props.allow.mentionGroups?.length === 0 && props.allow.dates !== false)
+const floatingStyle = useFloating(root, picker, { placement: 'bottom-start', offset: 6 })
+useDismiss(pickerOpen, () => [root.value, picker.value])
+
+function openPicker() {
+  if (datesOnly.value && props.editable && editor.value?.isEmpty) {
+    pickerOpen.value = true
+  }
+}
+
+function onPick(value: { date: string; time: string | null }) {
+  pickerOpen.value = false
+  editor.value?.chain().setContent({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'date', attrs: value }] }] }).blur().run()
+}
 const themeClass = useThemeClass(() => props.theme)
 
 provide(votionContextKey, {
@@ -104,11 +124,15 @@ function createEditor() {
     editorProps: { attributes: { class: 'votion-content votion-inline__content', spellcheck: 'true' } },
     onUpdate: ({ transaction }) => {
       if (transaction.docChanged) {
+        pickerOpen.value = pickerOpen.value && current.isEmpty
         lastEmitted = current.getJSON()
         emit('update:modelValue', lastEmitted)
       }
     },
-    onFocus: ({ event }) => emit('focus', event),
+    onFocus: ({ event }) => {
+      openPicker()
+      emit('focus', event)
+    },
     onBlur: ({ event }) => emit('blur', event),
   })
   loadContent(current, props.modelValue)
@@ -150,10 +174,20 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="votion votion-inline" :class="[themeClass, { 'votion--readonly': !editable }]" :style="{ '--votion-z-index': zIndex }">
+  <div ref="root" class="votion votion-inline" :class="[themeClass, { 'votion--readonly': !editable }]" :style="{ '--votion-z-index': zIndex }" @mousedown="openPicker">
     <template v-if="editor">
       <BubbleMenu v-if="bubbleMenu && editable" :editor="editor" :commands="[]" :text-colors="textColors" :highlight-colors="highlightColors" />
       <EditorContent :editor="editor" class="votion-editor" />
+      <Teleport v-if="pickerOpen" :to="teleportTo">
+        <div
+          ref="picker"
+          class="votion votion-floating votion-date-popover"
+          :class="themeClass"
+          :style="{ left: floatingStyle.left, top: floatingStyle.top, visibility: floatingStyle.visibility, zIndex }"
+        >
+          <DatePicker :date="null" :time="null" @change="onPick" @clear="pickerOpen = false" />
+        </div>
+      </Teleport>
     </template>
   </div>
 </template>

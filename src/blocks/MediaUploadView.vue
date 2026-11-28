@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useBlock } from './BlockView'
 import { useLabels, useVotionContext } from '../components/context'
 import { IconFileUpload, IconImage, IconVideo, IconYoutube } from '../components/icons'
 import { getUi } from '../extensions/ui'
 import { getUploader, type UploadTask } from '../extensions/upload'
 import { useFloating } from '../floating/useFloating'
+import { useDismiss } from '../floating/useDismiss'
 import type { UploadKind } from '../types'
 
 const youtubePattern = /^(https?:\/\/)?(www\.|m\.)?(youtube\.com\/(watch\?.*v=|embed\/|shorts\/|live\/)|youtu\.be\/)[\w-]+/i
@@ -103,33 +104,14 @@ function onDrop(event: DragEvent) {
   }
 }
 
-function onOutsidePointer(event: PointerEvent) {
-  const target = event.target as Node
-  if (open.value && !box.value?.contains(target) && !popover.value?.contains(target)) {
-    hide()
-  }
-}
-
-function onKeyDown(event: KeyboardEvent) {
-  if (open.value && event.key === 'Escape') {
-    event.preventDefault()
-    hide()
-  }
-}
+useDismiss(open, () => [box.value, popover.value])
 
 onMounted(() => {
-  document.addEventListener('pointerdown', onOutsidePointer, true)
-  document.addEventListener('keydown', onKeyDown, true)
   const ui = getUi(block.editor)
   if (ui.pendingUpload && ui.pendingUpload === block.attrs.value.id) {
     ui.pendingUpload = null
     show()
   }
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onOutsidePointer, true)
-  document.removeEventListener('keydown', onKeyDown, true)
 })
 </script>
 

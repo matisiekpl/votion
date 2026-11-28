@@ -246,8 +246,40 @@ test.describe('notion behaviours', () => {
     const paragraph = (await editor.locator('p', { hasText: 'Type' }).boundingBox())!
     const content = (await editor.boundingBox())!
     expect(paragraph.width).toBeGreaterThan(content.width * 0.8)
-    expect(await editor.locator('h1.votion-block-selected').count()).toBe(1)
+    expect(await editor.locator('h1.votion-block-selected').count()).toBe(0)
+    expect(await editor.locator('.votion-block-selected').count()).toBeGreaterThan(5)
     expect(await editor.locator('.votion-block--selected > :first-child').evaluateAll((elements) => elements.map((element) => getComputedStyle(element).boxShadow).filter((shadow) => shadow !== 'none'))).toEqual([])
+  })
+
+  test('keeps the title when deleting everything selected in the content', async ({ page }) => {
+    await openDemo(page)
+    const editor = mainEditor(page)
+    await clickEndOf(editor, 'Can we move')
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Backspace')
+    await expect(editor.locator('h1')).toHaveText('Weekly sync')
+    await expect(editor).not.toContainText('Can we move')
+  })
+
+  test('starts a document without a title with any block', async ({ page }) => {
+    await openDemo(page)
+    const peer = page.getByTestId('peer-a').locator('.votion-content')
+    await peer.click()
+    await page.keyboard.type('# Agenda')
+    await expect(peer.locator('> :first-child')).toHaveJSProperty('tagName', 'H1')
+    await expect(peer.locator('> :first-child')).toHaveText('Agenda')
+  })
+
+  test('selects only the title with select all in the title', async ({ page }) => {
+    await openDemo(page)
+    const editor = mainEditor(page)
+    await editor.locator('h1').click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await expect(editor).not.toHaveClass(/votion-content--blocks-selected/)
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('Weekly sync')
+    await page.keyboard.type('Retro')
+    await expect(editor.locator('h1')).toHaveText('Retro')
+    await expect(editor.locator('p', { hasText: 'Type' })).toBeVisible()
   })
 
   test('keeps equal gaps between selected blocks', async ({ page }) => {

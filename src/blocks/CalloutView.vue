@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { NodeViewContent } from '@tiptap/vue-3'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { useBlock } from './BlockView'
 import { useVotionContext } from '../components/context'
 import { useFloating } from '../floating/useFloating'
+import { useDismiss } from '../floating/useDismiss'
 import EmojiPicker from '../components/EmojiPicker.vue'
 
 const block = useBlock()
@@ -18,29 +19,7 @@ function choose(icon: string) {
   pickerOpen.value = false
 }
 
-function onOutsidePointer(event: PointerEvent) {
-  const target = event.target as Node
-  if (pickerOpen.value && !iconButton.value?.contains(target) && !picker.value?.contains(target)) {
-    pickerOpen.value = false
-  }
-}
-
-function onKeyDown(event: KeyboardEvent) {
-  if (pickerOpen.value && event.key === 'Escape') {
-    event.preventDefault()
-    pickerOpen.value = false
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('pointerdown', onOutsidePointer, true)
-  document.addEventListener('keydown', onKeyDown, true)
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onOutsidePointer, true)
-  document.removeEventListener('keydown', onKeyDown, true)
-})
+useDismiss(pickerOpen, () => [iconButton.value, picker.value])
 </script>
 
 <template>

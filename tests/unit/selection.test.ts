@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Editor } from '@tiptap/core'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { selectBlockMeta, spansBlocks } from '../../src/extensions/blockSelection'
+import { defineBlock } from '../../src/blocks/defineBlock'
 import { createTestEditor, paragraphs } from './helpers'
 
 let editor: Editor | null = null
@@ -46,6 +47,14 @@ describe('block selection', () => {
     expect(spansBlocks(editor.state)).toBe(true)
     expect(editor.view.dom.classList.contains('votion-content--blocks-selected')).toBe(true)
     expect(editor.view.dom.querySelectorAll('.votion-block-selected')).toHaveLength(3)
+  })
+
+  it('skips blocks that are not selectable', async () => {
+    const Recorder = defineBlock({ name: 'recorder', placement: 'pinned-end', locked: true, selectable: false })
+    editor = await createTestEditor({ blocks: [Recorder], content: paragraphs('alpha', 'beta') })
+    editor.commands.selectAll()
+    const selected = Array.from(editor.view.dom.querySelectorAll('.votion-block-selected')).map((element) => element.getAttribute('data-block') ?? element.tagName.toLowerCase())
+    expect(selected).toEqual(['p', 'p'])
   })
 
   it('highlights a node selection only when it comes from the block handle', async () => {

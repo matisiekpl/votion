@@ -39,7 +39,7 @@ export const BlockSelection = Extension.create({
             }
             const position = view.posAtCoords({ left: event.clientX, top: event.clientY })?.inside ?? -1
             const node = position >= 0 ? view.state.doc.nodeAt(position) : null
-            if (node?.isAtom && node.isBlock && view.nodeDOM(position)?.contains(target)) {
+            if (node?.isAtom && node.isBlock && node.type.spec.selectable !== false && view.nodeDOM(position)?.contains(target)) {
               view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, position)).setMeta(selectBlockMeta, true))
             }
           }
@@ -61,6 +61,9 @@ export const BlockSelection = Extension.create({
             state.doc.nodesBetween(from, to, (node, position) => {
               if (!node.isBlock || containers.has(node.type.name)) {
                 return true
+              }
+              if (node.type.spec.selectable === false) {
+                return false
               }
               decorations.push(Decoration.node(position, position + node.nodeSize, { class: 'votion-block-selected' }))
               return false

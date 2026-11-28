@@ -1,7 +1,7 @@
-import { Extension } from '@tiptap/core'
+import { Extension, type Editor } from '@tiptap/core'
 import { isChangeOrigin } from '@tiptap/extension-collaboration'
 import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model'
-import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
+import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
 import type { ResolvedBlockDefinition } from '../blocks/defineBlock'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { inheritHistory } from './ids'
@@ -208,6 +208,55 @@ function emptyDocumentPlaceholder(doc: ProseMirrorNode, withTitle: boolean, pinn
   const node = doc.nodeAt(first)!
   return DecorationSet.create(doc, [Decoration.node(first, first + node.nodeSize, { class: 'votion-placeholder-visible' })])
 }
+
+function deleteAroundLocked(editor: Editor): boolean {
+  const { state } = editor
+  const { selection } = state
+  const locked = (editor.storage as unknown as { votionBehavior?: BehaviorStorage }).votionBehavior?.lockedNodes
+  if (selection.empty || !locked?.size) {
+    return false
+  }
+  const kept: { from: number; to: number }[] = []
+  state.doc.nodesBetween(selection.from, selection.to, (node, position) => {
+    if (locked.has(node.type.name)) {
+      kept.push({ from: position, to: position + node.nodeSize })
+      return false
+    }
+    return !node.isTextblock
+  })
+  if (kept.length === 0) {
+    return false
+  }
+  const transaction = state.tr
+  let end = selection.to
+  for (const range of kept.reverse()) {
+    if (range.to < end) {
+      transaction.delete(range.to, end)
+    }
+    end = Math.min(end, range.from)
+  }
+  if (selection.from < end) {
+    transaction.delete(selection.from, end)
+  }
+  if (!transaction.docChanged) {
+    return true
+  }
+  transaction.setSelection(Selection.near(transaction.doc.resolve(transaction.mapping.map(selection.from))))
+  editor.view.dispatch(transaction.scrollIntoView())
+  return true
+}
+
+export const LockedDelete = Extension.create({
+  name: 'votionLockedDelete',
+  priority: 1000,
+
+  addKeyboardShortcuts() {
+    return {
+      Backspace: ({ editor }) => deleteAroundLocked(editor),
+      Delete: ({ editor }) => deleteAroundLocked(editor),
+    }
+  },
+})
 
 export const Behavior = Extension.create<BehaviorOptions, BehaviorStorage>({
   name: 'votionBehavior',

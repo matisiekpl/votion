@@ -19,7 +19,7 @@ import { Video } from './video'
 import { QuoteShortcut, TaskShortcut } from './taskShortcut'
 import { BlockSelection } from './blockSelection'
 import { Origin } from './origin'
-import { Behavior } from './behavior'
+import { Behavior, LockedDelete } from './behavior'
 import { BlockMove } from './blockMove'
 import { Upload } from './upload'
 import { Ui } from './ui'
@@ -173,6 +173,7 @@ export function createExtensions(options: CreateExtensionsOptions): AnyExtension
     AtomPosition,
     HeaderSlot.configure({ element: options.header ?? null, afterTitle: withTitle }),
     Behavior.configure({ blocks: definitions, lockedNodes: options.lockedNodes ?? [], withTitle, trailingParagraph: !hasPinnedEnd }),
+    LockedDelete,
     BlockMove,
     Upload.configure({
       handler: options.upload?.handler ?? null,

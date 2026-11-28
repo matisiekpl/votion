@@ -70,6 +70,14 @@ describe('pinned blocks', () => {
     expect(visible(titled)).toEqual(['p'])
   })
 
+  it('deletes everything around locked blocks on Backspace over a block selection', async () => {
+    const editor = await make({ content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a' }] }, { type: 'live', attrs: { lineId: '1' } }, { type: 'paragraph', content: [{ type: 'text', text: 'b' }] }] } })
+    editor.commands.selectAll()
+    editor.view.someProp('handleKeyDown', (handler) => handler(editor.view, new KeyboardEvent('keydown', { key: 'Backspace' })))
+    expect(types(editor)).toEqual(['banner', 'paragraph', 'live', 'paragraph', 'recorder'])
+    expect(editor.state.doc.textContent).toBe('')
+  })
+
   it('places pinned-start after the title in title mode', async () => {
     const editor = await make({ withTitle: true, content: { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'T' }] }] } })
     expect(types(editor).slice(0, 3)).toEqual(['heading', 'banner', 'paragraph'])

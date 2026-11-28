@@ -22,3 +22,32 @@ jobs:
       - run: yarn test:types
       - run: npx playwright install --with-deps chromium
       - run: yarn test:e2e
+
+  pages:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: yarn build:demo
+        env:
+          DEMO_BASE: /votion/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-demo
+      - id: deployment
+        uses: actions/deploy-pages@v4

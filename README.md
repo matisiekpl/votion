@@ -18,6 +18,7 @@
 [![Bundle size](https://img.shields.io/bundlephobia/minzip/votion?label=minzip)](https://bundlephobia.com/package/votion)
 
   <p>
+    <a href="https://matisiekpl.github.io/votion/"><strong>Live demo</strong></a> •
     <a href="#-features">Features</a> •
     <a href="#-installation">Installation</a> •
     <a href="#-usage">Usage</a> •
@@ -28,7 +29,7 @@
     <a href="#-license">License</a>
   </p>
 
-<img src="assets/screenshot.png" alt="votion editor" width="800"/>
+<a href="https://matisiekpl.github.io/votion/"><img src="assets/screenshot.png" alt="votion editor" width="800"/></a>
 
 </div>
 

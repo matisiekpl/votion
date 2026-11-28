@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import 'votion/style.css'
-import { VotionEditor, VotionInline, createMention, defineBlock, useBlock, type JSONContent, type InlineAllow, type MentionItem } from 'votion'
+import { DatePicker, VotionEditor, VotionInline, createMention, defineBlock, useBlock, type JSONContent, type InlineAllow, type MentionItem } from 'votion'
 
 const content = ref<JSONContent | null>(null)
 const allow: InlineAllow = { text: false, mentionGroups: ['drug'] }
@@ -23,6 +23,10 @@ createMention({ name: 'x', char: '@', items: () => [], unknownOption: true })
       <VotionInline v-model="content" :allow="allow" placeholder="Pusto" :extensions="[terms]" :editable="!!editor" @submit="save" />
     </template>
   </VotionEditor>
+  <VotionInline :allow="{ text: false, mentionGroups: [], dates: true }" :date-mentions="true" />
+  <DatePicker date="2026-12-05" :time="null" @change="(value) => value.date.toUpperCase()" @clear="() => undefined" />
+  <!-- @vue-expect-error dates is a boolean -->
+  <VotionInline :allow="{ dates: 'yes' }" />
   <!-- @vue-expect-error theme is a union -->
   <VotionEditor theme="blue" />
   <!-- @vue-expect-error text is a boolean -->

@@ -132,6 +132,7 @@ export interface VotionProps {
   editorProps?: EditorProps
   slashMenu?: boolean
   slashCommands?: CommandItems
+  dateMentions?: boolean
   bubbleMenu?: boolean
   blockHandle?: boolean
   lockedNodes?: string[]
@@ -149,6 +150,7 @@ export interface VotionProps {
 export interface InlineAllow {
   text?: boolean
   mentionGroups?: string[]
+  dates?: boolean
 }
 
 export interface VotionInlineProps {
@@ -157,6 +159,7 @@ export interface VotionInlineProps {
   autofocus?: FocusPosition
   placeholder?: string
   allow?: InlineAllow
+  dateMentions?: boolean
   blocks?: import('./blocks/defineBlock').VotionBlock[]
   theme?: Theme
   locale?: 'en' | 'pl'

@@ -1,4 +1,4 @@
-import { Extension, type Editor, type Range } from '@tiptap/core'
+import { Extension, type AnyExtension, type Editor, type Range } from '@tiptap/core'
 import Suggestion, { findSuggestionMatch } from '@tiptap/suggestion'
 import { PluginKey } from '@tiptap/pm/state'
 import type { ResolvedPos } from '@tiptap/pm/model'
@@ -6,6 +6,7 @@ import type { Component } from 'vue'
 import { createSuggestionRenderer } from '../floating/suggestion'
 import MentionList from '../components/MentionList.vue'
 import { allowsMentionGroup, getInlineAllow } from './inline'
+import { DateMentions, dateMentionItems, getDateMentions, type DateMentionsOptions } from './dates'
 
 export interface MentionItem {
   id: string
@@ -66,8 +67,20 @@ export function createMention<Item extends MentionItem = MentionItem>(options: M
       .run()
   }
 
+  const dateItems = (editor: Editor, query: string) => {
+    const dates = options.char === '@' ? getDateMentions(editor) : null
+    return dates ? dateMentionItems(query, dates.locale(), dates.labels(), new Date()) : []
+  }
+
+  const hostItems = async (editor: Editor, query: string, signal: AbortSignal) =>
+    getInlineAllow(editor)?.mentionGroups?.length === 0 ? [] : (await options.items(query, signal)).filter((item) => allowsMentionGroup(editor, item.group))
+
   return Extension.create({
     name: `votionMention_${options.name}`,
+
+    addOptions() {
+      return { char: options.char }
+    },
 
     addProseMirrorPlugins() {
       return [
@@ -83,10 +96,15 @@ export function createMention<Item extends MentionItem = MentionItem>(options: M
           placement: 'bottom-start',
           offset: { mainAxis: 6 },
           dismissOnOutsideClick: true,
-          items: async ({ editor, query, signal }) => (await options.items(query, signal)).filter((item) => allowsMentionGroup(editor, item.group)),
-          allow: ({ editor, state, range }) => editor.isEditable && !state.doc.resolve(range.from).parent.type.spec.code && getInlineAllow(editor)?.mentionGroups?.length !== 0,
+          items: async ({ editor, query, signal }) => [...(await hostItems(editor, query, signal)), ...(dateItems(editor, query) as Item[])],
+          allow: ({ editor, state, range }) =>
+            editor.isEditable && !state.doc.resolve(range.from).parent.type.spec.code && (getInlineAllow(editor)?.mentionGroups?.length !== 0 || dateItems(editor, '').length > 0),
           findSuggestionMatch: (trigger) => (getInlineAllow(this.editor)?.text === false ? matchTypedText(trigger.$position) : findSuggestionMatch(trigger)),
           command: ({ editor, range, props }) => {
+            if (typeof props.dateValue === 'string') {
+              editor.chain().focus().insertContentAt(range, [{ type: 'date', attrs: { date: props.dateValue, time: null } }, { type: 'text', text: ' ' }]).run()
+              return
+            }
             ;(options.insert ?? defaultInsert)({ editor, range, item: props })
             options.onSelect?.(props)
           },
@@ -98,4 +116,9 @@ export function createMention<Item extends MentionItem = MentionItem>(options: M
       ]
     },
   })
+}
+
+export function dateMentionExtensions(extensions: AnyExtension[], options: DateMentionsOptions): AnyExtension[] {
+  const hasAtMention = extensions.some((extension) => extension.name.startsWith('votionMention_') && (extension.options as { char?: string }).char === '@')
+  return [DateMentions.configure(options), ...(hasAtMention ? [] : [createMention({ name: 'dates', char: '@', items: () => [] })])]
 }

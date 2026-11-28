@@ -42,6 +42,7 @@
 - **Bubble menu**: bold, italic, underline, strike, code, links (`Mod-K`), text and background colors.
 - **Block handle**: adds, drags, duplicates, moves and deletes blocks and changes their type or color. `Alt+Shift+↑/↓` moves a block.
 - **Mentions**: `createMention()` adds an `@` list with groups and chips.
+- **Dates**: `@today`, `@tomorrow`, weekday names and typed dates insert a date chip, and a click on the chip opens a calendar with an optional time.
 - **Single-line field**: `VotionInline` edits one formatted line limited to text, chosen mention groups or both.
 - **Document fields**: the `header` slot places host components between the title and the content.
 - **Uploads**: an upload box with drag and drop, progress and cancelling.
@@ -97,7 +98,8 @@ const upload: UploadHandler = async (file, { onProgress, signal }) => {
 - **Formatting**: the bubble menu offers marks, links and colors.
 - **`allow.mentionGroups`**: the mention list shows only items whose `group` is listed; `[]` turns mentions off.
 - **`allow.text: false`**: typing searches mentions without `@`, and text that did not become a chip is removed on `Enter` and on blur.
-- **Props**: `modelValue`, `editable`, `autofocus`, `placeholder`, `allow`, `blocks`, `extensions`, `bubbleMenu`, `textColors`, `highlightColors`, `onLinkClick`, `theme`, `locale`, `labels`, `teleportTo`, `zIndex`.
+- **`allow.dates`**: `false` hides dates; `{ text: false, mentionGroups: [], dates: true }` accepts dates only.
+- **Props**: `modelValue`, `editable`, `autofocus`, `placeholder`, `allow`, `dateMentions`, `blocks`, `extensions`, `bubbleMenu`, `textColors`, `highlightColors`, `onLinkClick`, `theme`, `locale`, `labels`, `teleportTo`, `zIndex`.
 - **Events**: `update:modelValue`, `submit`, `focus`, `blur`, `ready`.
 
 ## 🧩 Custom blocks
@@ -246,6 +248,7 @@ The same rules apply with and without collaboration:
 | `extensions` | `[]` | Tiptap extensions; one with the same name replaces the default |
 | `slashCommands` | defaults | an array, or a function of the defaults |
 | `slashMenu`, `bubbleMenu`, `blockHandle` | `true` | UI switches |
+| `dateMentions` | `true` | dates in the `@` list and the `date` chip with a calendar |
 | `lockedNodes` | `[]` | node names that cannot be deleted or dragged |
 | `upload`, `uploadLimits` | none, 20 MB images / 500 MB videos / 100 MB files | upload handler, size limits and accepted MIME types |
 | `collaboration` | none | see above |

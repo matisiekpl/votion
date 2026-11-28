@@ -4,6 +4,7 @@ import CalloutView from './CalloutView.vue'
 import FileView from './FileView.vue'
 import MediaUploadView from './MediaUploadView.vue'
 import UnsupportedView from './UnsupportedView.vue'
+import DateView from './DateView.vue'
 
 function quote(markdown: string, firstLinePrefix: string): string {
   const lines = markdown.trimEnd().split('\n')
@@ -70,4 +71,15 @@ export const UnsupportedInline = defineBlock({
   component: UnsupportedView,
 })
 
-export const builtinBlocks = [Callout, FileBlock, MediaUpload, Unsupported, UnsupportedInline]
+export const DateMention = defineBlock({
+  name: 'date',
+  kind: 'inline',
+  attrs: {
+    date: { default: null, type: 'string' },
+    time: { default: null, type: 'string' },
+  },
+  component: DateView,
+  renderText: (attributes) => `@${attributes.date ?? ''}${attributes.time ? ` ${attributes.time}` : ''}`,
+})
+
+export const builtinBlocks = [Callout, FileBlock, MediaUpload, DateMention, Unsupported, UnsupportedInline]

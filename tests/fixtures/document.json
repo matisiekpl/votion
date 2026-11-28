@@ -477,6 +477,36 @@
     {
       "type": "paragraph",
       "attrs": {
+        "id": "b-date"
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "Due "
+        },
+        {
+          "type": "date",
+          "attrs": {
+            "date": "2026-12-05",
+            "time": "09:30"
+          }
+        },
+        {
+          "type": "text",
+          "text": " and "
+        },
+        {
+          "type": "date",
+          "attrs": {
+            "date": "2027-01-10",
+            "time": null
+          }
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
         "id": "b-33"
       }
     }

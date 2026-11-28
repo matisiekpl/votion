@@ -1055,6 +1055,168 @@
   color: var(--votion-text);
 }
 
+.votion .votion-date__chip {
+  display: inline;
+  padding: 0 2px;
+  border: none;
+  border-radius: 3px;
+  background: none;
+  color: var(--votion-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.votion .votion-date__chip:hover:not(:disabled) {
+  background: var(--votion-hover);
+}
+
+.votion .votion-date__chip:disabled {
+  cursor: default;
+}
+
+.votion .votion-date__at {
+  opacity: 0.6;
+}
+
+.votion-date-popover {
+  position: fixed;
+  width: 268px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--votion-surface);
+  box-shadow: var(--votion-shadow);
+  font-size: 14px;
+}
+
+.votion-date-picker__input {
+  width: 100%;
+}
+
+.votion-date-picker__header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 10px 2px 4px 6px;
+}
+
+.votion-date-picker__title {
+  margin-right: auto;
+  font-weight: 600;
+}
+
+.votion-date-picker__nav,
+.votion-date-picker__day,
+.votion-date-picker__clear {
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.votion-date-picker__nav {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 6px;
+  color: var(--votion-text-secondary);
+}
+
+.votion-date-picker__nav:hover,
+.votion-date-picker__day:hover,
+.votion-date-picker__clear:hover {
+  background: var(--votion-hover);
+}
+
+.votion-date-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.votion-date-picker__weekday {
+  padding: 4px 0;
+  color: var(--votion-text-tertiary);
+  font-size: 12px;
+  text-align: center;
+}
+
+.votion-date-picker__day {
+  height: 32px;
+  font-size: 13px;
+}
+
+.votion-date-picker__day--outside {
+  color: var(--votion-text-tertiary);
+}
+
+.votion-date-picker__day--today {
+  color: var(--votion-danger);
+  font-weight: 600;
+}
+
+.votion-date-picker__day[aria-selected='true'] {
+  background: var(--votion-accent);
+  color: #fff;
+}
+
+.votion-date-picker__divider {
+  height: 1px;
+  margin: 8px 0;
+  background: var(--votion-border);
+}
+
+.votion-date-picker__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px;
+}
+
+.votion-date-picker__time {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.votion-date-picker__clear {
+  width: 100%;
+  padding: 6px;
+  text-align: left;
+}
+
+.votion-switch {
+  position: relative;
+  width: 30px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 9px;
+  background: var(--votion-border);
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.votion-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 120ms ease;
+}
+
+.votion-switch[aria-checked='true'] {
+  background: var(--votion-accent);
+}
+
+.votion-switch[aria-checked='true']::after {
+  transform: translateX(12px);
+}
+
 .votion-media-popover {
   position: fixed;
   width: 320px;

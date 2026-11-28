@@ -9,6 +9,8 @@ import type { FocusPosition, VotionInlineProps } from '../types'
 import { Highlight, TextColor, VotionLink } from '../extensions/marks'
 import { LinkClick } from '../extensions/linkClick'
 import { InlineField } from '../extensions/inline'
+import { dateMentionExtensions } from '../extensions/mention'
+import { DateMention } from '../blocks/builtin'
 import { sanitizeContent } from '../format/sanitize'
 import { resolveLabels } from '../i18n'
 import { colorTokens } from '../colors'
@@ -22,6 +24,7 @@ const props = withDefaults(defineProps<VotionInlineProps>(), {
   autofocus: false,
   placeholder: '',
   allow: () => ({}),
+  dateMentions: true,
   blocks: () => [],
   theme: 'auto',
   locale: 'en',
@@ -91,8 +94,10 @@ function createEditor() {
         allow: () => props.allow,
         onSubmit: () => emit('submit', current.getJSON()),
       }),
+      DateMention.extension,
       ...props.blocks.filter((block) => block.definition.kind === 'inline').map((block) => block.extension),
       ...props.extensions,
+      ...dateMentionExtensions(props.extensions, { enabled: () => props.dateMentions, locale: () => props.locale, labels: () => labels.value }),
     ],
     editable: props.editable,
     autofocus: props.autofocus,

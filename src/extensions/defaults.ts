@@ -29,6 +29,8 @@ import { UniqueIds } from './ids'
 import { HistoryBoundary } from './historyBoundary'
 import { AtomPosition } from './atomPosition'
 import { HeaderSlot } from './header'
+import { dateMentionExtensions } from './mention'
+import type { DateMentionsOptions } from './dates'
 import { createProviderShim } from '../collaboration/provider'
 
 export const historyGroupDelay = 500
@@ -53,6 +55,7 @@ export interface CreateExtensionsOptions {
   }
   onLinkClick?: () => ((event: LinkClickEvent) => void) | undefined
   header?: HTMLElement | null
+  dates?: DateMentionsOptions
   extensions?: AnyExtension[]
 }
 
@@ -206,7 +209,7 @@ export function createExtensions(options: CreateExtensionsOptions): AnyExtension
     }
   }
 
-  const custom = options.extensions ?? []
+  const custom = [...(options.extensions ?? []), ...(options.dates ? dateMentionExtensions(options.extensions ?? [], options.dates) : [])]
   const customNames = new Set(custom.map((extension) => extension.name))
   return [...extensions.filter((extension) => !customNames.has(extension.name)), ...custom]
 }

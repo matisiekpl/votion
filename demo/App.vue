@@ -48,11 +48,12 @@ const collaborationB = { document: peerB.document, awareness: peerB.awareness, f
 
 const json = computed(() => JSON.stringify(content.value, null, 2))
 const fields = [
-  { id: 'note', label: 'Note', allow: { mentionGroups: [] } },
-  { id: 'owner', label: 'Owner', allow: { text: false, mentionGroups: ['People'] } },
+  { id: 'note', label: 'Note', allow: { mentionGroups: [], dates: false } },
+  { id: 'owner', label: 'Owner', allow: { text: false, mentionGroups: ['People'], dates: false } },
+  { id: 'due', label: 'Due', allow: { text: false, mentionGroups: [], dates: true } },
   { id: 'reviewers', label: 'Reviewers', allow: {} },
 ]
-const fieldValues = ref<Record<string, JSONContent | null>>({ note: null, owner: null, reviewers: null })
+const fieldValues = ref<Record<string, JSONContent | null>>({ note: null, owner: null, due: null, reviewers: null })
 const submitted = ref('')
 const visit = ref<JSONContent>({ type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Visit' }] }, { type: 'paragraph' }] })
 const dark = computed(() => theme.value === 'dark' || (theme.value !== 'light' && prefersDark.value))

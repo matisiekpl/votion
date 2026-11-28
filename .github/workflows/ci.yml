@@ -46,6 +46,7 @@ jobs:
       - run: yarn build:demo
         env:
           DEMO_BASE: /votion/
+      - run: grep -q votion-callout dist-demo/assets/*.css
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist-demo

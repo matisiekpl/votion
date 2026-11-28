@@ -64,6 +64,8 @@ describe('pinned blocks', () => {
     expect(visible(empty)).toEqual(['p'])
     const filled = await make({ content: paragraphs('a') })
     expect(visible(filled)).toEqual([])
+    const twoEmpty = await make({ content: paragraphs('', '') })
+    expect(visible(twoEmpty)).toEqual([])
     const titled = await make({ withTitle: true, content: { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Title' }] }, { type: 'paragraph' }] } })
     expect(visible(titled)).toEqual(['p'])
   })

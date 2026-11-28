@@ -199,7 +199,7 @@ function emptyDocumentPlaceholder(doc: ProseMirrorNode, withTitle: boolean, pinn
     if ((withTitle && index === 0) || pinned.has(node.type.name)) {
       return
     }
-    empty = empty && node.type.name === 'paragraph' && node.content.size === 0
+    empty = empty && first === null && node.type.name === 'paragraph' && node.content.size === 0
     first = first ?? offset
   })
   if (!empty || first === null) {

@@ -4,6 +4,7 @@ import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model'
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
 import type { ResolvedBlockDefinition } from '../blocks/defineBlock'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { GapCursor } from '@tiptap/pm/gapcursor'
 import { inheritHistory } from './ids'
 
 export interface BehaviorOptions {
@@ -319,6 +320,21 @@ export const Behavior = Extension.create<BehaviorOptions, BehaviorStorage>({
             return null
           }
           return applyPinnedBlocks(newState, options.blocks, options.withTitle, transactions)
+        },
+      }),
+      new Plugin({
+        key: new PluginKey('votionGapCursor'),
+        appendTransaction: (transactions, _oldState, newState) => {
+          const { selection } = newState
+          if (!transactions.some((transaction) => transaction.selectionSet) || !(selection instanceof GapCursor)) {
+            return null
+          }
+          const { nodeBefore, nodeAfter } = selection.$from
+          if (nodeBefore?.type.spec.selectable !== false && nodeAfter?.type.spec.selectable !== false) {
+            return null
+          }
+          const target = Selection.findFrom(selection.$from, -1, true) ?? Selection.findFrom(selection.$from, 1, true)
+          return target ? newState.tr.setSelection(target) : null
         },
       }),
       new Plugin({

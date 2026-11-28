@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Editor, JSONContent } from '@tiptap/core'
 import { Slice, Fragment } from '@tiptap/pm/model'
+import { TextSelection } from '@tiptap/pm/state'
+import { GapCursor } from '@tiptap/pm/gapcursor'
 import { defineBlock } from '../../src/blocks/defineBlock'
 import { allowLockedMeta } from '../../src/extensions/behavior'
 import { deleteNodeById, findNodes, insertAtEnd } from '../../src/api/nodes'
@@ -76,6 +78,16 @@ describe('pinned blocks', () => {
     editor.view.someProp('handleKeyDown', (handler) => handler(editor.view, new KeyboardEvent('keydown', { key: 'Backspace' })))
     expect(types(editor)).toEqual(['banner', 'paragraph', 'live', 'paragraph', 'recorder'])
     expect(editor.state.doc.textContent).toBe('')
+  })
+
+  it('moves a gap cursor next to a non-selectable block into the nearest text', async () => {
+    const Quiet = defineBlock({ name: 'quiet', placement: 'pinned-end', locked: true, selectable: false })
+    const editor = await createTestEditor({ blocks: [Quiet], content: paragraphs('a') })
+    editors.push(editor)
+    const end = editor.state.doc.content.size
+    editor.view.dispatch(editor.state.tr.setSelection(new GapCursor(editor.state.doc.resolve(end))))
+    expect(editor.state.selection).toBeInstanceOf(TextSelection)
+    expect(editor.state.selection.from).toBe(2)
   })
 
   it('places pinned-start after the title in title mode', async () => {

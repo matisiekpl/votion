@@ -727,7 +727,8 @@
 }
 
 .votion.votion--readonly .votion-content .is-empty::before,
-.votion .votion-content .votion-block.is-empty::before {
+.votion .votion-content .votion-block.is-empty::before,
+.votion .votion-content p.is-empty:has(> .votion-upload)::before {
   content: none;
 }
 

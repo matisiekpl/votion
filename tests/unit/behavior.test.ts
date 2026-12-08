@@ -12,6 +12,8 @@ const Recorder = defineBlock({ name: 'recorder', placement: 'pinned-end', locked
 const Banner = defineBlock({ name: 'banner', placement: 'pinned-start' })
 const Live = defineBlock({ name: 'live', attrs: { lineId: { default: null, type: 'string' } }, locked: true })
 const Dictation = defineBlock({ name: 'dictation', pinnedNeighbour: true })
+const Properties = defineBlock({ name: 'properties', placement: 'pinned-start', locked: true, selectable: false })
+const Quiet = defineBlock({ name: 'quiet', placement: 'pinned-end', locked: true, selectable: false })
 
 let editors: Editor[] = []
 
@@ -80,8 +82,36 @@ describe('pinned blocks', () => {
     expect(editor.state.doc.textContent).toBe('')
   })
 
+  it('types over select-all between locked pinned blocks', async () => {
+    const editor = await createTestEditor({ blocks: [Properties, Quiet], content: paragraphs('') })
+    editors.push(editor)
+    editor.commands.selectAll()
+    const { from, to } = editor.state.selection
+    editor.view.someProp('handleTextInput', (handler) => handler(editor.view, from, to, 'x', () => editor.state.tr.insertText('x')))
+    expect(types(editor)).toEqual(['properties', 'paragraph', 'quiet'])
+    expect(editor.state.doc.textContent).toBe('x')
+    expect(editor.state.selection).toBeInstanceOf(TextSelection)
+  })
+
+  it('types over select-all with a locked block in the middle', async () => {
+    const editor = await make({ content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a' }] }, { type: 'live', attrs: { lineId: '1' } }, { type: 'paragraph', content: [{ type: 'text', text: 'b' }] }] } })
+    editor.commands.selectAll()
+    const { from, to } = editor.state.selection
+    editor.view.someProp('handleTextInput', (handler) => handler(editor.view, from, to, 'x', () => editor.state.tr.insertText('x')))
+    expect(types(editor)).toEqual(['banner', 'paragraph', 'live', 'paragraph', 'recorder'])
+    expect(editor.state.doc.textContent).toBe('x')
+  })
+
+  it('splits the paragraph on Enter over select-all between locked pinned blocks', async () => {
+    const editor = await createTestEditor({ blocks: [Properties, Quiet], content: paragraphs('a') })
+    editors.push(editor)
+    editor.commands.selectAll()
+    editor.view.someProp('handleKeyDown', (handler) => handler(editor.view, new KeyboardEvent('keydown', { key: 'Enter' })))
+    expect(types(editor)).toEqual(['properties', 'paragraph', 'paragraph', 'quiet'])
+    expect(editor.state.doc.textContent).toBe('')
+  })
+
   it('moves a gap cursor next to a non-selectable block into the nearest text', async () => {
-    const Quiet = defineBlock({ name: 'quiet', placement: 'pinned-end', locked: true, selectable: false })
     const editor = await createTestEditor({ blocks: [Quiet], content: paragraphs('a') })
     editors.push(editor)
     const end = editor.state.doc.content.size

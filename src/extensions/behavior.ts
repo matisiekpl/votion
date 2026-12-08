@@ -242,8 +242,15 @@ function deleteAroundLocked(editor: Editor): boolean {
   if (!transaction.docChanged) {
     return true
   }
-  transaction.setSelection(Selection.near(transaction.doc.resolve(transaction.mapping.map(selection.from))))
+  const position = transaction.mapping.map(selection.from)
+  transaction.setSelection(Selection.near(transaction.doc.resolve(position)))
   editor.view.dispatch(transaction.scrollIntoView())
+  if (!(editor.state.selection instanceof TextSelection)) {
+    const target = Selection.findFrom(editor.state.doc.resolve(Math.min(position, editor.state.doc.content.size)), 1, true)
+    if (target) {
+      editor.view.dispatch(editor.state.tr.setSelection(target))
+    }
+  }
   return true
 }
 
@@ -255,7 +262,29 @@ export const LockedDelete = Extension.create({
     return {
       Backspace: ({ editor }) => deleteAroundLocked(editor),
       Delete: ({ editor }) => deleteAroundLocked(editor),
+      Enter: ({ editor }) => {
+        deleteAroundLocked(editor)
+        return false
+      },
     }
+  },
+
+  addProseMirrorPlugins() {
+    const editor = this.editor
+    return [
+      new Plugin({
+        key: new PluginKey('votionLockedInput'),
+        props: {
+          handleTextInput: (view, _from, _to, text) => {
+            if (!deleteAroundLocked(editor)) {
+              return false
+            }
+            view.dispatch(view.state.tr.insertText(text))
+            return true
+          },
+        },
+      }),
+    ]
   },
 })
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Editor } from '@tiptap/core'
 import { BubbleMenu } from '@tiptap/vue-3/menus'
-import { NodeSelection } from '@tiptap/pm/state'
+import { NodeSelection, PluginKey } from '@tiptap/pm/state'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import type { CommandItem } from '../types'
 import type { ColorToken } from '../colors'
@@ -22,6 +22,8 @@ const labels = useLabels()
 const context = useVotionContext()
 const openPanel = ref<'turnInto' | 'link' | 'color' | null>(null)
 const revision = shallowRef(0)
+const pluginKey = new PluginKey('votionBubbleMenu')
+let visible = false
 
 const turnIntoItems = computed(() => props.commands.filter((item) => item.turnInto))
 
@@ -79,6 +81,12 @@ const onSelection = () => {
   openPanel.value = null
 }
 
+const onScroll = () => {
+  if (visible) {
+    props.editor.view.dispatch(props.editor.state.tr.setMeta(pluginKey, 'updatePosition'))
+  }
+}
+
 const onKeyDown = (event: KeyboardEvent) => {
   if (event.key === 'Escape' && openPanel.value) {
     openPanel.value = null
@@ -89,6 +97,7 @@ onMounted(() => {
   props.editor.on('transaction', onTransaction)
   props.editor.on('selectionUpdate', onSelection)
   document.addEventListener('keydown', onKeyDown)
+  document.addEventListener('scroll', onScroll, { capture: true, passive: true })
   getUi(props.editor).openLink = () => {
     openPanel.value = 'link'
   }
@@ -98,6 +107,7 @@ onBeforeUnmount(() => {
   props.editor.off('transaction', onTransaction)
   props.editor.off('selectionUpdate', onSelection)
   document.removeEventListener('keydown', onKeyDown)
+  document.removeEventListener('scroll', onScroll, { capture: true })
   getUi(props.editor).openLink = null
 })
 </script>
@@ -105,9 +115,10 @@ onBeforeUnmount(() => {
 <template>
   <BubbleMenu
     :editor="editor"
+    :plugin-key="pluginKey"
     :should-show="shouldShow"
     :append-to="appendTo"
-    :options="{ placement: 'top-start', offset: 8, flip: true, shift: { padding: 8 } }"
+    :options="{ placement: 'top-start', offset: 8, flip: true, shift: { padding: 8 }, onShow: () => (visible = true), onHide: () => (visible = false) }"
     class="votion-floating votion-bubble"
     :class="context?.themeClass.value"
     :style="{ zIndex: context?.zIndex.value }"

@@ -190,7 +190,7 @@ export function defineBlock(input: BlockDefinition): VotionBlock {
     content: contentExpression(definition.content),
     atom: isAtom,
     selectable: definition.selectable,
-    draggable: definition.draggable,
+    draggable: isAtom && definition.draggable,
     isolating: definition.content === 'blocks',
     defining: definition.content !== 'none',
 

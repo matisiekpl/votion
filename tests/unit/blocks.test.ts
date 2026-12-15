@@ -76,6 +76,13 @@ describe('defineBlock', () => {
     expect(inlinePinned.definition.sticky).toBe(false)
   })
 
+  it('keeps blocks with editable content out of native dragging', async () => {
+    const editor = await make(richDocument)
+    expect(editor.schema.nodes.card!.spec.draggable).toBe(true)
+    expect(editor.schema.nodes.line!.spec.draggable).toBe(false)
+    expect(editor.schema.nodes.section!.spec.draggable).toBe(false)
+  })
+
   it('round-trips attributes through JSON', async () => {
     const editor = await make(richDocument)
     expect(stripIds(editor.getJSON())).toEqual(richDocument)

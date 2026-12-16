@@ -164,7 +164,7 @@ test.describe('notion behaviours', () => {
     await expect(editor.locator('ul[data-type=taskList] li[data-checked=true]', { hasText: 'Done already' })).toBeVisible()
   })
 
-  test('highlights whole blocks when selecting across them', async ({ page }) => {
+  test('keeps a partial text selection when dragging across blocks', async ({ page }) => {
     await openDemo(page)
     const editor = mainEditor(page)
     const start = (await editor.locator('p', { hasText: 'Type' }).boundingBox())!
@@ -173,9 +173,36 @@ test.describe('notion behaviours', () => {
     await page.mouse.down()
     await page.mouse.move(end.x + 40, end.y + 12, { steps: 10 })
     await page.mouse.up()
+    await expect(editor).not.toHaveClass(/votion-content--blocks-selected/)
+    await expect(editor.locator('.votion-block-selected')).toHaveCount(0)
+    const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '')
+    expect(selected).not.toMatch(/^Type/)
+    expect(selected).toContain('Drag blocks with the handle')
+    expect(selected).not.toContain('Book a room')
+  })
+
+  test('selects the block text on the first Cmd+A and every block on the second', async ({ page }) => {
+    await openDemo(page)
+    const editor = mainEditor(page)
+    await clickEndOf(editor, 'Can we move')
+    await page.keyboard.press('ControlOrMeta+a')
+    await expect(editor).not.toHaveClass(/votion-content--blocks-selected/)
+    await expect(editor.locator('.votion-block-selected')).toHaveCount(0)
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('Can we move the review to Tuesday?')
+    await page.keyboard.press('ControlOrMeta+a')
     await expect(editor).toHaveClass(/votion-content--blocks-selected/)
-    await expect(editor.locator('.votion-callout').locator('..')).toHaveClass(/votion-block-selected/)
-    expect(await editor.locator('.votion-block-selected').count()).toBeGreaterThanOrEqual(4)
+    expect(await editor.locator('h1.votion-block-selected').count()).toBe(0)
+    expect(await editor.locator('.votion-block-selected').count()).toBeGreaterThan(5)
+  })
+
+  test('selects every block with Cmd+A in an empty block', async ({ page }) => {
+    await openDemo(page)
+    const editor = mainEditor(page)
+    await newLineAfter(editor, 'Can we move')
+    await page.keyboard.press('ControlOrMeta+a')
+    await expect(editor).toHaveClass(/votion-content--blocks-selected/)
+    expect(await editor.locator('h1.votion-block-selected').count()).toBe(0)
+    expect(await editor.locator('.votion-block-selected').count()).toBeGreaterThan(5)
   })
 
   test('centers the block handle on the first line of headings', async ({ page }) => {
@@ -242,6 +269,7 @@ test.describe('notion behaviours', () => {
     const editor = mainEditor(page)
     await clickEndOf(editor, 'Can we move')
     await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('ControlOrMeta+a')
     await expect(editor).toHaveClass(/votion-content--blocks-selected/)
     const paragraph = (await editor.locator('p', { hasText: 'Type' }).boundingBox())!
     const content = (await editor.boundingBox())!
@@ -255,6 +283,7 @@ test.describe('notion behaviours', () => {
     await openDemo(page)
     const editor = mainEditor(page)
     await clickEndOf(editor, 'Can we move')
+    await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.press('Backspace')
     await expect(editor.locator('h1')).toHaveText('Weekly sync')
@@ -293,6 +322,7 @@ test.describe('notion behaviours', () => {
     await openDemo(page)
     const editor = mainEditor(page)
     await clickEndOf(editor, 'Can we move')
+    await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.press('ControlOrMeta+a')
     const gaps = await editor.evaluate((root) => {
       const rects = Array.from(root.querySelectorAll('.votion-block-selected')).slice(1).map((element) => element.getBoundingClientRect())

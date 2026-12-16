@@ -178,6 +178,7 @@ test.describe('media', () => {
     await expect(editor.locator('[data-resize-container]')).toHaveClass(/votion-block-selected/)
     await clickEndOf(editor, 'Can we move')
     await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('ControlOrMeta+a')
     expect((await overlay()).covers).toBe(true)
   })
 

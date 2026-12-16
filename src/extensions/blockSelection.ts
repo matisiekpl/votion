@@ -13,10 +13,13 @@ export function spansBlocks(state: EditorState): boolean {
   if (selection.empty) {
     return false
   }
-  if (selection instanceof NodeSelection) {
-    return selection.node.isBlock && blockSelectionKey.getState(state) === true
+  if (selection instanceof AllSelection) {
+    return true
   }
-  return selection instanceof AllSelection || !selection.$from.sameParent(selection.$to)
+  if (selection instanceof NodeSelection && !selection.node.isBlock) {
+    return false
+  }
+  return blockSelectionKey.getState(state) === true
 }
 
 export const BlockSelection = Extension.create({

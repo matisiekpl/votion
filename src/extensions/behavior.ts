@@ -6,6 +6,7 @@ import type { ResolvedBlockDefinition } from '../blocks/defineBlock'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { GapCursor } from '@tiptap/pm/gapcursor'
 import { inheritHistory } from './ids'
+import { selectBlockMeta } from './blockSelection'
 
 export interface BehaviorOptions {
   blocks: ResolvedBlockDefinition[]
@@ -310,15 +311,19 @@ export const Behavior = Extension.create<BehaviorOptions, BehaviorStorage>({
     return {
       'Mod-a': ({ editor }) => {
         const { doc, selection } = editor.state
-        const titleSize = doc.firstChild?.nodeSize ?? 0
-        if (!this.options.withTitle || !titleSize) {
-          return false
-        }
-        if (selection.$head.pos < titleSize) {
+        const titleSize = this.options.withTitle ? (doc.firstChild?.nodeSize ?? 0) : 0
+        if (titleSize && selection.$head.pos < titleSize) {
           return editor.commands.setTextSelection({ from: 1, to: titleSize - 1 })
         }
+        const { $from, $to } = selection
+        if (selection instanceof TextSelection && $from.sameParent($to) && $from.parent.isTextblock && $from.parent.content.size > 0 && (selection.from !== $from.start() || selection.to !== $from.end())) {
+          return editor.commands.setTextSelection({ from: $from.start(), to: $from.end() })
+        }
+        if (!titleSize) {
+          return editor.commands.selectAll()
+        }
         if (titleSize < doc.content.size) {
-          editor.view.dispatch(editor.state.tr.setSelection(TextSelection.between(doc.resolve(titleSize), doc.resolve(doc.content.size))))
+          editor.view.dispatch(editor.state.tr.setSelection(TextSelection.between(doc.resolve(titleSize), doc.resolve(doc.content.size))).setMeta(selectBlockMeta, true))
         }
         return true
       },

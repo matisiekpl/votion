@@ -23,7 +23,7 @@ const context = useVotionContext()
 const openPanel = ref<'turnInto' | 'link' | 'color' | null>(null)
 const revision = shallowRef(0)
 const pluginKey = new PluginKey('votionBubbleMenu')
-let visible = false
+let visible: boolean = false
 
 const turnIntoItems = computed(() => props.commands.filter((item) => item.turnInto))
 

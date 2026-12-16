@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Editor, JSONContent } from '@tiptap/core'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { selectBlockMeta, spansBlocks } from '../../src/extensions/blockSelection'
 import { defineBlock } from '../../src/blocks/defineBlock'
-import { createTestEditor, paragraphs, placeCursor } from './helpers'
+import { createTestEditor, paragraphs, placeCursor, pressKey } from './helpers'
 
 let editor: Editor | null = null
 
@@ -79,7 +79,7 @@ describe('block selection', () => {
 })
 
 describe('select all', () => {
-  const selectAll = (target: Editor) => target.commands.keyboardShortcut('Mod-a')
+  const selectAll = (target: Editor) => pressKey(target, 'a', { ctrlKey: true })
   const selectedText = (target: Editor) => target.state.doc.textBetween(target.state.selection.from, target.state.selection.to, '|')
   const highlighted = (target: Editor) => Array.from(target.view.dom.querySelectorAll('.votion-block-selected')).map((element) => element.getAttribute('data-block') ?? element.tagName.toLowerCase())
 
@@ -146,5 +146,86 @@ describe('select all', () => {
     selectAll(editor)
     expect(spansBlocks(editor.state)).toBe(true)
     expect(highlighted(editor)).toEqual(['p', 'p'])
+  })
+})
+
+describe('block keyboard', () => {
+  const highlighted = (target: Editor) => Array.from(target.view.dom.querySelectorAll('.votion-block-selected')).map((element) => element.textContent)
+  const listDocument: JSONContent = {
+    type: 'doc',
+    content: [
+      { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Title' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'alpha' }] },
+      { type: 'bulletList', content: ['one', 'two'].map((text) => ({ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })) },
+      { type: 'paragraph', content: [{ type: 'text', text: 'omega' }] },
+    ],
+  }
+
+  it('selects the current block on Escape and walks blocks and list items with the arrows', async () => {
+    editor = await createTestEditor({ withTitle: true, content: listDocument })
+    placeCursor(editor, 'alpha', 2)
+    expect(pressKey(editor, 'Escape')).toBe(true)
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection)
+    expect(highlighted(editor)).toEqual(['alpha'])
+    pressKey(editor, 'ArrowDown')
+    expect(highlighted(editor)).toEqual(['one'])
+    pressKey(editor, 'ArrowDown')
+    pressKey(editor, 'ArrowDown')
+    expect(highlighted(editor)).toEqual(['omega'])
+    pressKey(editor, 'ArrowUp')
+    expect(highlighted(editor)).toEqual(['two'])
+    pressKey(editor, 'ArrowUp')
+    pressKey(editor, 'ArrowUp')
+    pressKey(editor, 'ArrowUp')
+    expect(highlighted(editor)).toEqual(['alpha'])
+  })
+
+  it('extends and shrinks the block selection with Shift and the arrows', async () => {
+    editor = await createTestEditor({ withTitle: true, content: listDocument })
+    placeCursor(editor, 'alpha', 2)
+    pressKey(editor, 'Escape')
+    pressKey(editor, 'ArrowDown', { shiftKey: true })
+    pressKey(editor, 'ArrowDown', { shiftKey: true })
+    expect(highlighted(editor)).toEqual(['alpha', 'one', 'two'])
+    pressKey(editor, 'ArrowUp', { shiftKey: true })
+    expect(highlighted(editor)).toEqual(['alpha', 'one'])
+    pressKey(editor, 'ArrowUp', { shiftKey: true })
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection)
+    expect(highlighted(editor)).toEqual(['alpha'])
+  })
+
+  it('returns to editing at the end of the block on Enter and ignores typing while selected', async () => {
+    editor = await createTestEditor({ withTitle: true, content: listDocument })
+    placeCursor(editor, 'one', 1)
+    pressKey(editor, 'Escape')
+    const { from, to } = editor.state.selection
+    expect(editor.view.someProp('handleTextInput', (handler) => handler(editor!.view, from, to, 'x', () => editor!.state.tr.insertText('x')))).toBe(true)
+    expect(editor.state.doc.textContent).not.toContain('x')
+    pressKey(editor, 'Enter')
+    expect(editor.state.selection.empty).toBe(true)
+    expect(editor.state.selection.$from.parent.textContent).toBe('one')
+    expect(editor.state.selection.$from.parentOffset).toBe(3)
+  })
+
+  it('keeps the title out of the block selection', async () => {
+    editor = await createTestEditor({ withTitle: true, content: listDocument })
+    placeCursor(editor, 'Title', 2)
+    expect(pressKey(editor, 'Escape')).toBe(false)
+    placeCursor(editor, 'alpha', 2)
+    pressKey(editor, 'Escape')
+    pressKey(editor, 'ArrowUp')
+    expect(highlighted(editor)).toEqual(['alpha'])
+  })
+})
+
+describe('divider navigation', () => {
+  it('skips a divider with the arrow keys', async () => {
+    editor = await createTestEditor({ content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'above' }] }, { type: 'horizontalRule' }, { type: 'paragraph', content: [{ type: 'text', text: 'below' }] }] } })
+    vi.spyOn(editor.view, 'endOfTextblock').mockReturnValue(true)
+    placeCursor(editor, 'above', 5)
+    expect(pressKey(editor, 'ArrowDown')).toBe(true)
+    expect(editor.state.selection.$head.parent.textContent).toBe('below')
+    expect(pressKey(editor, 'ArrowUp')).toBe(true)
+    expect(editor.state.selection.$head.parent.textContent).toBe('above')
   })
 })

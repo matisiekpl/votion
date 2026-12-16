@@ -1,7 +1,7 @@
 import { Extension, combineTransactionSteps, getChangedRanges } from '@tiptap/core'
 import { isChangeOrigin } from '@tiptap/extension-collaboration'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
-import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
+import { NodeSelection, Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
 
 export function generateId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -109,6 +109,9 @@ export const UniqueIds = Extension.create<UniqueIdsOptions>({
           }
           if (!transaction.docChanged) {
             return null
+          }
+          if (newState.selection instanceof NodeSelection) {
+            transaction.setSelection(NodeSelection.create(transaction.doc, newState.selection.from))
           }
           return inheritHistory(transaction, transactions)
         },

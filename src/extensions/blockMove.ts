@@ -3,6 +3,7 @@ import type { Node as ProseMirrorNode, ResolvedPos } from '@tiptap/pm/model'
 import { NodeSelection, TextSelection, type Selection, type Transaction } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 import type { BehaviorStorage } from './behavior'
+import { selectBlockMeta } from './blockSelection'
 import type { ResolvedBlockDefinition } from '../blocks/defineBlock'
 
 declare module '@tiptap/core' {
@@ -27,6 +28,7 @@ export interface MovableBlock {
 }
 
 const itemTypes = new Set(['listItem', 'taskItem'])
+export const listTypes = new Set(['bulletList', 'orderedList', 'taskList'])
 
 function blockFromResolved(resolved: ResolvedPos, depth: number): MovableBlock {
   return {
@@ -41,6 +43,9 @@ function blockFromResolved(resolved: ResolvedPos, depth: number): MovableBlock {
 export function findMovableBlock(selection: Selection): MovableBlock | null {
   if (selection instanceof NodeSelection && selection.node.isBlock) {
     const resolved = selection.$from
+    if (selection.node.type.name === 'detailsSummary' && resolved.depth > 0) {
+      return { node: resolved.parent, position: resolved.before(), parent: resolved.node(-1), index: resolved.index(-1), parentStart: resolved.start(-1) }
+    }
     return {
       node: selection.node,
       position: selection.from,
@@ -75,15 +80,95 @@ function isFixed(editor: Editor, node: ProseMirrorNode): boolean {
   return !!definition && definition.placement !== 'flow'
 }
 
-function isTitle(editor: Editor, block: MovableBlock, index: number): boolean {
+export function isTitle(editor: Editor, block: MovableBlock, index: number): boolean {
   const withTitle = (editor.extensionManager.extensions.find((extension) => extension.name === 'votionBehavior')?.options as { withTitle?: boolean } | undefined)?.withTitle
   return !!withTitle && block.parent.type.name === 'doc' && index === 0
+}
+
+function setMovedSelection(transaction: Transaction, selection: Selection, delta: number) {
+  if (selection instanceof NodeSelection) {
+    transaction.setSelection(NodeSelection.create(transaction.doc, selection.from + delta))
+  } else {
+    transaction.setSelection(TextSelection.create(transaction.doc, selection.anchor + delta, selection.head + delta))
+  }
+  transaction.scrollIntoView()
+}
+
+function moveAcrossLists(editor: Editor, transaction: Transaction, block: MovableBlock, direction: MoveDirection, dispatch: boolean): boolean | null {
+  const $block = transaction.doc.resolve(block.position)
+  const depth = listTypes.has(block.parent.type.name) ? $block.depth - 1 : $block.depth
+  const container = $block.node(depth)
+  if (itemTypes.has(container.type.name)) {
+    return null
+  }
+  const start = $block.start(depth)
+  const units: { node: ProseMirrorNode; list: ProseMirrorNode | null; child: number; position: number }[] = []
+  container.forEach((child, offset, index) => {
+    if (!listTypes.has(child.type.name)) {
+      units.push({ node: child, list: null, child: index, position: start + offset })
+      return
+    }
+    child.forEach((item, itemOffset) => units.push({ node: item, list: child, child: index, position: start + offset + 1 + itemOffset }))
+  })
+  const current = units.findIndex((unit) => unit.position === block.position)
+  const target = current + (direction === 'up' ? -1 : 1)
+  const moving = units[current]
+  const neighbour = units[target]
+  if (!moving || !neighbour || moving.list === neighbour.list) {
+    return null
+  }
+  if (isFixed(editor, moving.node) || isFixed(editor, neighbour.node) || isTitle(editor, { ...block, parent: container }, neighbour.child)) {
+    return false
+  }
+  if (!dispatch) {
+    return true
+  }
+  units[current] = neighbour
+  units[target] = moving
+  const first = Math.max(0, Math.min(moving.child, neighbour.child) - 1)
+  const last = Math.min(container.childCount - 1, Math.max(moving.child, neighbour.child) + 1)
+  const nodes: ProseMirrorNode[] = []
+  let group = null as { list: ProseMirrorNode; items: ProseMirrorNode[] } | null
+  let size = 0
+  let movedOffset = 0
+  const flush = () => {
+    if (group) {
+      nodes.push(group.list.type.create(group.list.attrs, group.items))
+      size += nodes[nodes.length - 1]!.nodeSize
+    }
+    group = null
+  }
+  for (const unit of units.filter((item) => item.child >= first && item.child <= last)) {
+    if (!unit.list || group?.list.type !== unit.list.type) {
+      flush()
+    }
+    if (unit === moving) {
+      movedOffset = size + (group ? 1 + group.items.reduce((total, item) => total + item.nodeSize, 0) : unit.list ? 1 : 0)
+    }
+    if (unit.list) {
+      group ??= { list: unit.list, items: [] }
+      group.items.push(unit.node)
+    } else {
+      nodes.push(unit.node)
+      size += unit.node.nodeSize
+    }
+  }
+  flush()
+  const from = $block.posAtIndex(first, depth)
+  const selection = transaction.selection
+  transaction.replaceWith(from, $block.posAtIndex(last + 1, depth), nodes)
+  setMovedSelection(transaction, selection, from + movedOffset - moving.position)
+  return true
 }
 
 export function moveBlock(editor: Editor, transaction: Transaction, direction: MoveDirection, dispatch: boolean): boolean {
   const block = findMovableBlock(transaction.selection)
   if (!block) {
     return false
+  }
+  const across = moveAcrossLists(editor, transaction, block, direction, dispatch)
+  if (across !== null) {
+    return across
   }
   const siblingIndex = direction === 'up' ? block.index - 1 : block.index + 1
   if (siblingIndex < 0 || siblingIndex >= block.parent.childCount) {
@@ -101,13 +186,7 @@ export function moveBlock(editor: Editor, transaction: Transaction, direction: M
   const end = direction === 'up' ? block.position + block.node.nodeSize : block.position + block.node.nodeSize + sibling.nodeSize
   const ordered = direction === 'up' ? [block.node, sibling] : [sibling, block.node]
   transaction.replaceWith(start, end, ordered)
-  const delta = direction === 'up' ? -sibling.nodeSize : sibling.nodeSize
-  if (selection instanceof NodeSelection) {
-    transaction.setSelection(NodeSelection.create(transaction.doc, selection.from + delta))
-  } else {
-    transaction.setSelection(TextSelection.create(transaction.doc, selection.anchor + delta, selection.head + delta))
-  }
-  transaction.scrollIntoView()
+  setMovedSelection(transaction, selection, direction === 'up' ? -sibling.nodeSize : sibling.nodeSize)
   return true
 }
 
@@ -174,6 +253,9 @@ export const BlockMove = Extension.create({
           if (dispatch) {
             const copy = block.node.type.create({ ...block.node.attrs, id: null }, block.node.content, block.node.marks)
             tr.insert(block.position + block.node.nodeSize, copy)
+            if (tr.selection instanceof NodeSelection) {
+              tr.setSelection(NodeSelection.create(tr.doc, block.position + block.node.nodeSize)).setMeta(selectBlockMeta, true)
+            }
           }
           return true
         },
@@ -196,6 +278,8 @@ export const BlockMove = Extension.create({
     return {
       'Alt-Shift-ArrowUp': () => this.editor.commands.moveBlockUp(),
       'Alt-Shift-ArrowDown': () => this.editor.commands.moveBlockDown(),
+      'Mod-Shift-ArrowUp': () => this.editor.commands.moveBlockUp(),
+      'Mod-Shift-ArrowDown': () => this.editor.commands.moveBlockDown(),
       'Mod-d': () => this.editor.commands.duplicateBlock(),
     }
   },

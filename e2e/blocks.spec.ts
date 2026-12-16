@@ -58,10 +58,24 @@ test.describe('block handle', () => {
     await expect(page.locator('.votion-block-menu')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.locator('.votion-block-menu')).toBeHidden()
+    await expect(mainEditor(page)).toBeFocused()
+    await expect(mainEditor(page).locator('.votion-block-selected')).toHaveCount(1)
     await hoverBlock(page, 'Owner')
     await page.getByTestId('main-editor').locator('[data-handle=grip]').click()
     await page.getByTestId('main-section').locator('h2').click()
     await expect(page.locator('.votion-block-menu')).toBeHidden()
+  })
+
+  test('opens the block menu of the current block with Cmd+/', async ({ page }) => {
+    await openDemo(page)
+    const editor = mainEditor(page)
+    await clickEndOf(editor, 'Can we move')
+    await page.keyboard.press('ControlOrMeta+/')
+    await expect(page.locator('.votion-block-menu')).toBeVisible()
+    await expect(editor.locator('.votion-block-selected')).toHaveText(/Can we move/)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.votion-block-menu')).toBeHidden()
+    await expect(editor).toBeFocused()
   })
 
   test('turns a block into a to-do list from the block menu', async ({ page }) => {

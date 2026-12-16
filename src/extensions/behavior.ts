@@ -7,6 +7,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { GapCursor } from '@tiptap/pm/gapcursor'
 import { inheritHistory } from './ids'
 import { selectBlockMeta } from './blockSelection'
+import { listTypes } from './blockMove'
 
 export interface BehaviorOptions {
   blocks: ResolvedBlockDefinition[]
@@ -325,6 +326,24 @@ export const Behavior = Extension.create<BehaviorOptions, BehaviorStorage>({
         if (titleSize < doc.content.size) {
           editor.view.dispatch(editor.state.tr.setSelection(TextSelection.between(doc.resolve(titleSize), doc.resolve(doc.content.size))).setMeta(selectBlockMeta, true))
         }
+        return true
+      },
+      Delete: ({ editor }) => {
+        const { state } = editor
+        const { selection } = state
+        const { $from } = selection
+        if (!selection.empty || !$from.parent.isTextblock || $from.parentOffset !== $from.parent.content.size) {
+          return false
+        }
+        const after = $from.after()
+        const list = state.doc.nodeAt(after)
+        const item = list?.firstChild
+        if (!list || !listTypes.has(list.type.name) || item?.childCount !== 1 || !item.firstChild!.isTextblock) {
+          return false
+        }
+        const transaction = list.childCount === 1 ? state.tr.delete(after, after + list.nodeSize) : state.tr.delete(after + 1, after + 1 + item.nodeSize)
+        transaction.insert($from.pos, item.firstChild!.content)
+        editor.view.dispatch(transaction.setSelection(TextSelection.create(transaction.doc, $from.pos)).scrollIntoView())
         return true
       },
     }

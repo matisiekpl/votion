@@ -4,7 +4,7 @@ import StarterKit from '@tiptap/starter-kit'
 import Paragraph from '@tiptap/extension-paragraph'
 import { Focus, Placeholder } from '@tiptap/extensions'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
-import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details'
+import { DetailsContent, DetailsSummary } from '@tiptap/extension-details'
 import Image from '@tiptap/extension-image'
 import Collaboration from '@tiptap/extension-collaboration'
 import CollaborationCaret from '@tiptap/extension-collaboration-caret'
@@ -17,7 +17,7 @@ import { Highlight, TextColor, VotionLink } from './marks'
 import { VotionYoutube } from './youtube'
 import { Video } from './video'
 import { QuoteShortcut, TaskShortcut } from './taskShortcut'
-import { BlockSelection } from './blockSelection'
+import { BlockKeyboard, BlockSelection } from './blockSelection'
 import { Origin } from './origin'
 import { Behavior, LockedDelete } from './behavior'
 import { BlockMove } from './blockMove'
@@ -29,6 +29,9 @@ import { UniqueIds } from './ids'
 import { HistoryBoundary } from './historyBoundary'
 import { AtomPosition } from './atomPosition'
 import { HeaderSlot } from './header'
+import { Toggle, ToggleShortcut } from './toggle'
+import { Paste } from './paste'
+import { AutoReplace } from './autoReplace'
 import { dateMentionExtensions } from './mention'
 import type { DateMentionsOptions } from './dates'
 import { createProviderShim } from '../collaboration/provider'
@@ -127,6 +130,7 @@ export function createExtensions(options: CreateExtensionsOptions): AnyExtension
       trailingNode: false,
       dropcursor: { class: 'votion-dropcursor', width: 3, color: false },
       heading: { levels: [1, 2, 3, 4, 5, 6] },
+      codeBlock: { enableTabIndentation: true, tabSize: 2 },
     }),
     ...(withTitle ? [Document.extend({ content: 'heading block*' })] : []),
     Paragraph.extend({
@@ -139,15 +143,11 @@ export function createExtensions(options: CreateExtensionsOptions): AnyExtension
     TaskItem.configure({ nested: true }),
     TaskShortcut,
     QuoteShortcut,
+    AutoReplace,
+    ToggleShortcut,
     BlockSelection,
-    Details.extend({
-      renderMarkdown: (node: JSONContent, helpers: { renderChildren: (nodes: JSONContent[], separator?: string) => string }) => {
-        const [summary, content] = node.content ?? []
-        const title = helpers.renderChildren(summary?.content ?? [])
-        const body = helpers.renderChildren(content?.content ?? [], '\n\n').trim()
-        return `<details>\n<summary>${title}</summary>\n\n${body}\n\n</details>`
-      },
-    }).configure({ persist: false, HTMLAttributes: { class: 'votion-toggle' } }),
+    BlockKeyboard,
+    Toggle.configure({ persist: false, HTMLAttributes: { class: 'votion-toggle' } }),
     DetailsSummary,
     DetailsContent,
     Image.configure({
@@ -168,6 +168,7 @@ export function createExtensions(options: CreateExtensionsOptions): AnyExtension
     }),
     Focus.configure({ className: 'votion-focused', mode: 'deepest' }),
     Markdown,
+    Paste.configure({ withTitle }),
     Origin,
     HistoryBoundary,
     AtomPosition,

@@ -6,7 +6,7 @@ import { GapCursor } from '@tiptap/pm/gapcursor'
 import { defineBlock } from '../../src/blocks/defineBlock'
 import { allowLockedMeta } from '../../src/extensions/behavior'
 import { deleteNodeById, findNodes, insertAtEnd } from '../../src/api/nodes'
-import { createCollaborativePair, createTestEditor, paragraphs, tick } from './helpers'
+import { createCollaborativePair, createTestEditor, paragraphs, placeCursor, pressKey, tick } from './helpers'
 
 const Recorder = defineBlock({ name: 'recorder', placement: 'pinned-end', locked: true })
 const Banner = defineBlock({ name: 'banner', placement: 'pinned-start' })
@@ -82,33 +82,46 @@ describe('pinned blocks', () => {
     expect(editor.state.doc.textContent).toBe('')
   })
 
-  it('types over select-all between locked pinned blocks', async () => {
-    const editor = await createTestEditor({ blocks: [Properties, Quiet], content: paragraphs('') })
+  it('ignores typing over select-all between locked pinned blocks', async () => {
+    const editor = await createTestEditor({ blocks: [Properties, Quiet], content: paragraphs('a') })
     editors.push(editor)
     editor.commands.selectAll()
     const { from, to } = editor.state.selection
-    editor.view.someProp('handleTextInput', (handler) => handler(editor.view, from, to, 'x', () => editor.state.tr.insertText('x')))
+    expect(editor.view.someProp('handleTextInput', (handler) => handler(editor.view, from, to, 'x', () => editor.state.tr.insertText('x')))).toBe(true)
     expect(types(editor)).toEqual(['properties', 'paragraph', 'quiet'])
-    expect(editor.state.doc.textContent).toBe('x')
-    expect(editor.state.selection).toBeInstanceOf(TextSelection)
+    expect(editor.state.doc.textContent).toBe('a')
   })
 
-  it('types over select-all with a locked block in the middle', async () => {
+  it('ignores typing over select-all with a locked block in the middle', async () => {
     const editor = await make({ content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a' }] }, { type: 'live', attrs: { lineId: '1' } }, { type: 'paragraph', content: [{ type: 'text', text: 'b' }] }] } })
     editor.commands.selectAll()
     const { from, to } = editor.state.selection
     editor.view.someProp('handleTextInput', (handler) => handler(editor.view, from, to, 'x', () => editor.state.tr.insertText('x')))
     expect(types(editor)).toEqual(['banner', 'paragraph', 'live', 'paragraph', 'recorder'])
-    expect(editor.state.doc.textContent).toBe('x')
+    expect(editor.state.doc.textContent).toBe('ab')
   })
 
-  it('splits the paragraph on Enter over select-all between locked pinned blocks', async () => {
-    const editor = await createTestEditor({ blocks: [Properties, Quiet], content: paragraphs('a') })
+  it('types over a text selection that spans a locked block', async () => {
+    const editor = await make({ content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'ab' }] }, { type: 'live', attrs: { lineId: '1' } }, { type: 'paragraph', content: [{ type: 'text', text: 'cd' }] }] } })
+    placeCursor(editor, 'cd', 1)
+    const end = editor.state.selection.from
+    placeCursor(editor, 'ab', 1)
+    editor.commands.setTextSelection({ from: editor.state.selection.from, to: end })
+    const { from, to } = editor.state.selection
+    editor.view.someProp('handleTextInput', (handler) => handler(editor.view, from, to, 'x', () => editor.state.tr.insertText('x')))
+    expect(editor.state.doc.textContent).toBe('axd')
+  })
+
+  it('puts the caret at the end of the last selected block on Enter over select-all', async () => {
+    const editor = await createTestEditor({ blocks: [Properties, Quiet], content: paragraphs('a', 'b') })
     editors.push(editor)
     editor.commands.selectAll()
-    editor.view.someProp('handleKeyDown', (handler) => handler(editor.view, new KeyboardEvent('keydown', { key: 'Enter' })))
+    pressKey(editor, 'Enter')
     expect(types(editor)).toEqual(['properties', 'paragraph', 'paragraph', 'quiet'])
-    expect(editor.state.doc.textContent).toBe('')
+    expect(editor.state.doc.textContent).toBe('ab')
+    expect(editor.state.selection.empty).toBe(true)
+    expect(editor.state.selection.$from.parent.textContent).toBe('b')
+    expect(editor.state.selection.$from.parentOffset).toBe(1)
   })
 
   it('moves a gap cursor next to a non-selectable block into the nearest text', async () => {
@@ -205,5 +218,35 @@ describe('locked blocks', () => {
     await tick()
     expect(findNodes(right, 'live')).toHaveLength(0)
     disconnect()
+  })
+})
+
+describe('delete before a list', () => {
+  const listDocument = (items: string[]): JSONContent => ({
+    type: 'doc',
+    content: [
+      { type: 'paragraph', content: [{ type: 'text', text: 'alpha' }] },
+      { type: 'bulletList', content: items.map((text) => ({ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })) },
+    ],
+  })
+
+  it('pulls the text of the first item into the block on Delete', async () => {
+    const editor = await createTestEditor({ content: listDocument(['one', 'two']) })
+    editors.push(editor)
+    placeCursor(editor, 'alpha')
+    expect(pressKey(editor, 'Delete')).toBe(true)
+    expect(editor.state.doc.child(0).textContent).toBe('alphaone')
+    expect(editor.state.doc.child(1).childCount).toBe(1)
+    expect(editor.state.doc.child(1).textContent).toBe('two')
+    expect(editor.state.selection.from).toBe(6)
+  })
+
+  it('removes the list when its only item is pulled in', async () => {
+    const editor = await createTestEditor({ content: listDocument(['one']) })
+    editors.push(editor)
+    placeCursor(editor, 'alpha')
+    pressKey(editor, 'Delete')
+    expect(editor.state.doc.child(0).textContent).toBe('alphaone')
+    expect(editor.state.doc.child(1).type.name).toBe('paragraph')
   })
 })

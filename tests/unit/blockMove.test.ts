@@ -3,9 +3,10 @@ import type { Editor, JSONContent } from '@tiptap/core'
 import { NodeSelection } from '@tiptap/pm/state'
 import { defineBlock } from '../../src/blocks/defineBlock'
 import { findMovableBlock } from '../../src/extensions/blockMove'
+import { selectBlockMeta, spansBlocks } from '../../src/extensions/blockSelection'
 import { findNodes } from '../../src/api/nodes'
 import { connectLocalPeers } from '../../src/collaboration/localSync'
-import { createCollaborativePair, createTestEditor, paragraphs, placeCursor, textOf, tick } from './helpers'
+import { createCollaborativePair, createTestEditor, paragraphs, placeCursor, pressKey, textOf, tick } from './helpers'
 
 const Recorder = defineBlock({ name: 'recorder', placement: 'pinned-end', locked: true })
 const Fixed = defineBlock({ name: 'fixed', locked: true })
@@ -69,6 +70,69 @@ describe('block move', () => {
     expect(editor.state.selection.$from.parentOffset).toBe(1)
     expect(editor.commands.moveBlockUp()).toBe(true)
     expect(textOf(editor)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('moves the whole toggle when its title is selected as a block', async () => {
+    const editor = await make({ type: 'doc', content: [{ type: 'details', content: [{ type: 'detailsSummary', content: [{ type: 'text', text: 'Title' }] }, { type: 'detailsContent', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'body' }] }] }] }, { type: 'paragraph', content: [{ type: 'text', text: 'after' }] }] })
+    editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 1)))
+    expect(editor.commands.moveBlockDown()).toBe(true)
+    expect(editor.state.doc.firstChild!.textContent).toBe('after')
+    expect((editor.state.selection as NodeSelection).node.type.name).toBe('detailsSummary')
+  })
+
+  describe('across lists', () => {
+    const shape = (target: Editor) => {
+      const result: string[] = []
+      target.state.doc.forEach((node) => result.push(node.type.name === 'paragraph' ? node.textContent : `${node.type.name}(${(node.toJSON().content ?? []).map((item: JSONContent) => item.content?.[0]?.content?.[0]?.text).join(',')})`))
+      return result
+    }
+    const listAround: JSONContent = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'p' }] },
+        { type: 'bulletList', content: ['a', 'b'].map((text) => ({ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })) },
+        { type: 'paragraph', content: [{ type: 'text', text: 'q' }] },
+      ],
+    }
+
+    it('moves a paragraph past list items one at a time', async () => {
+      const editor = await make(listAround)
+      placeCursor(editor, 'p', 1)
+      expect(editor.commands.moveBlockDown()).toBe(true)
+      expect(shape(editor)).toEqual(['bulletList(a)', 'p', 'bulletList(b)', 'q'])
+      expect(editor.state.selection.$from.parent.textContent).toBe('p')
+      expect(editor.state.selection.$from.parentOffset).toBe(1)
+      expect(editor.commands.moveBlockDown()).toBe(true)
+      expect(shape(editor)).toEqual(['bulletList(a,b)', 'p', 'q'])
+      expect(editor.commands.moveBlockUp()).toBe(true)
+      expect(editor.commands.moveBlockUp()).toBe(true)
+      expect(shape(editor)).toEqual(['p', 'bulletList(a,b)', 'q'])
+    })
+
+    it('moves the first item out of the list and the last item below it', async () => {
+      const editor = await make(listAround)
+      placeCursor(editor, 'a', 1)
+      expect(editor.commands.moveBlockUp()).toBe(true)
+      expect(shape(editor)).toEqual(['bulletList(a)', 'p', 'bulletList(b)', 'q'])
+      expect(editor.state.selection.$from.parent.textContent).toBe('a')
+      placeCursor(editor, 'b', 1)
+      expect(editor.commands.moveBlockDown()).toBe(true)
+      expect(shape(editor)).toEqual(['bulletList(a)', 'p', 'q', 'bulletList(b)', ''])
+      expect(editor.state.selection.$from.parent.textContent).toBe('b')
+    })
+
+    it('never moves a list item above the title', async () => {
+      const editor = await make({ type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Title' }] }, listAround.content![1]!] }, { withTitle: true })
+      placeCursor(editor, 'a', 1)
+      expect(editor.commands.moveBlockUp()).toBe(false)
+    })
+
+    it('moves with Mod-Shift-Arrow keys', async () => {
+      const editor = await make(paragraphs('a', 'b'))
+      placeCursor(editor, 'a', 1)
+      pressKey(editor, 'ArrowDown', { ctrlKey: true, shiftKey: true })
+      expect(textOf(editor)).toEqual(['b', 'a'])
+    })
   })
 
   it('does nothing at document boundaries', async () => {
@@ -149,6 +213,16 @@ describe('block move', () => {
     placeCursor(editor, 'after')
     editor.view.someProp('handleKeyDown', (handler) => handler(editor.view, new KeyboardEvent('keydown', { key: 'd', metaKey: true, ctrlKey: true })))
     expect(textOf(editor).filter((text) => text === 'after').length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('moves the block selection to the copy after duplicating a selected block', async () => {
+    const editor = await make(paragraphs('a', 'b'))
+    editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 0)).setMeta(selectBlockMeta, true))
+    expect(editor.commands.duplicateBlock()).toBe(true)
+    expect(textOf(editor).slice(0, 3)).toEqual(['a', 'a', 'b'])
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection)
+    expect(editor.state.selection.from).toBe(3)
+    expect(spansBlocks(editor.state)).toBe(true)
   })
 
   it('deletes the current block but never a fixed one', async () => {

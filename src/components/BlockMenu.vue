@@ -302,6 +302,7 @@ function onKeyDown(event: KeyboardEvent) {
       submenu.value = null
     } else {
       close()
+      props.editor.commands.focus(null, { scrollIntoView: false })
     }
   }
 }

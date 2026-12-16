@@ -5,7 +5,7 @@ import { defineBlock } from '../../src/blocks/defineBlock'
 import { en } from '../../src/i18n/en'
 import { pl } from '../../src/i18n/pl'
 import { getUi } from '../../src/extensions/ui'
-import { createTestEditor, paragraphs, placeCursor, textOf } from './helpers'
+import { createTestEditor, paragraphs, placeCursor, textOf, typeWithRules } from './helpers'
 
 let editors: Editor[] = []
 
@@ -137,16 +137,6 @@ describe('turn into', () => {
 })
 
 describe('task list shortcut', () => {
-  function typeWithRules(editor: Editor, text: string) {
-    for (const character of text) {
-      const { from, to } = editor.state.selection
-      const handled = editor.view.someProp('handleTextInput', (handler) => handler(editor.view, from, to, character, () => editor.state.tr.insertText(character, from, to)))
-      if (!handled) {
-        editor.view.dispatch(editor.state.tr.insertText(character, from, to))
-      }
-    }
-  }
-
   it.each([
     ['- [ ] ', false],
     ['- [] ', false],
@@ -176,5 +166,28 @@ describe('task list shortcut', () => {
     expect(editor.state.doc.content.content.map((node) => node.type.name)).toEqual(['bulletList', 'taskList', 'paragraph'].slice(0, editor.state.doc.childCount))
     expect(editor.state.doc.child(0).textContent).toBe('one')
     expect(editor.state.doc.child(1).textContent).toBe('two')
+  })
+})
+
+describe('auto replace', () => {
+  it('replaces arrows, dashes and comparison signs while typing', async () => {
+    const editor = await createTestEditor({ content: paragraphs('') })
+    editor.commands.setTextSelection(1)
+    typeWithRules(editor, 'a -> b <- c -- d => e != f')
+    expect(editor.state.doc.firstChild!.textContent).toBe('a → b ← c — d ⇒ e ≠ f')
+  })
+
+  it('keeps the divider shortcut working', async () => {
+    const editor = await createTestEditor({ content: paragraphs('') })
+    editor.commands.setTextSelection(1)
+    typeWithRules(editor, '---')
+    expect(editor.state.doc.firstChild!.type.name).toBe('horizontalRule')
+  })
+
+  it('leaves code untouched', async () => {
+    const editor = await createTestEditor({ content: { type: 'doc', content: [{ type: 'codeBlock' }] } })
+    editor.commands.setTextSelection(1)
+    typeWithRules(editor, 'a -> b')
+    expect(editor.state.doc.firstChild!.textContent).toBe('a -> b')
   })
 })

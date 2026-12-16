@@ -106,6 +106,21 @@ export function typeText(editor: Editor, text: string) {
   editor.view.dispatch(editor.state.tr.insertText(text))
 }
 
+export function typeWithRules(editor: Editor, text: string) {
+  for (const character of text) {
+    const { from, to } = editor.state.selection
+    const handled = editor.view.someProp('handleTextInput', (handler) => handler(editor.view, from, to, character, () => editor.state.tr.insertText(character, from, to)))
+    if (!handled) {
+      editor.view.dispatch(editor.state.tr.insertText(character, from, to))
+    }
+  }
+}
+
+export function pressKey(editor: Editor, key: string, init: KeyboardEventInit = {}): boolean {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+  return editor.view.someProp('handleKeyDown', (handler) => handler(editor.view, event)) ?? false
+}
+
 let now = Date.now()
 
 export function useControlledClock() {

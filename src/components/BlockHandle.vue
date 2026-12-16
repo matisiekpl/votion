@@ -3,7 +3,7 @@ import type { Editor } from '@tiptap/core'
 import { DragHandle } from '@tiptap/extension-drag-handle-vue-3'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import type { CommandItem } from '../types'
 import type { BehaviorStorage } from '../extensions/behavior'
 import { getBlockDefinition } from '../blocks/defineBlock'
@@ -11,6 +11,7 @@ import { useLabels } from './context'
 import { IconGrip, IconPlus } from './icons'
 import BlockMenu from './BlockMenu.vue'
 import { selectBlockMeta } from '../extensions/blockSelection'
+import { findMovableBlock } from '../extensions/blockMove'
 
 const nested = {
   rules: [
@@ -31,6 +32,7 @@ const labels = useLabels()
 const current = shallowRef<{ node: ProseMirrorNode; pos: number } | null>(null)
 const menuOpen = ref(false)
 const grip = ref<HTMLElement | null>(null)
+const menuAnchor = ref<HTMLElement | null>(null)
 const lineCenter = ref(15)
 
 const visible = computed(() => {
@@ -131,14 +133,34 @@ function addBlock(event: MouseEvent) {
     .run()
 }
 
-function openMenu() {
+function openMenu(anchor: HTMLElement | null) {
   const target = resolveTarget()
   if (!target) {
     return
   }
+  menuAnchor.value = anchor
   menuOpen.value = true
   props.editor.view.dispatch(props.editor.state.tr.setSelection(NodeSelection.create(props.editor.state.doc, target.pos)).setMeta('lockDragHandle', true).setMeta(selectBlockMeta, true))
 }
+
+function onKeyDown(event: KeyboardEvent) {
+  if (event.key !== '/' || !(event.metaKey || event.ctrlKey) || menuOpen.value) {
+    return
+  }
+  const block = findMovableBlock(props.editor.state.selection)
+  const element = block ? props.editor.view.nodeDOM(block.position) : null
+  if (!block || !(element instanceof HTMLElement)) {
+    return
+  }
+  event.preventDefault()
+  current.value = { node: block.node, pos: block.position }
+  if (visible.value) {
+    openMenu(element)
+  }
+}
+
+onMounted(() => props.editor.view.dom.addEventListener('keydown', onKeyDown))
+onBeforeUnmount(() => props.editor.view.dom.removeEventListener('keydown', onKeyDown))
 
 function closeMenu() {
   menuOpen.value = false
@@ -160,11 +182,11 @@ function closeMenu() {
         :title="labels.dragBlock"
         :aria-expanded="menuOpen"
         data-handle="grip"
-        @click="openMenu"
+        @click="openMenu(grip)"
       >
         <IconGrip :size="16" />
       </button>
     </div>
-    <BlockMenu v-if="menuOpen && current" :editor="editor" :commands="commands" :target="current" :anchor="grip" @close="closeMenu" />
+    <BlockMenu v-if="menuOpen && current" :editor="editor" :commands="commands" :target="current" :anchor="menuAnchor" @close="closeMenu" />
   </DragHandle>
 </template>

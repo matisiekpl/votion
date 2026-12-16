@@ -23,7 +23,19 @@ const context = useVotionContext()
 const openPanel = ref<'turnInto' | 'link' | 'color' | null>(null)
 const revision = shallowRef(0)
 const pluginKey = new PluginKey('votionBubbleMenu')
-let visible: boolean = false
+let visible = false
+const floatingOptions = {
+  placement: 'top-start' as const,
+  offset: 8,
+  flip: true,
+  shift: { padding: 8 },
+  onShow: () => {
+    visible = true
+  },
+  onHide: () => {
+    visible = false
+  },
+}
 
 const turnIntoItems = computed(() => props.commands.filter((item) => item.turnInto))
 
@@ -118,7 +130,7 @@ onBeforeUnmount(() => {
     :plugin-key="pluginKey"
     :should-show="shouldShow"
     :append-to="appendTo"
-    :options="{ placement: 'top-start', offset: 8, flip: true, shift: { padding: 8 }, onShow: () => (visible = true), onHide: () => (visible = false) }"
+    :options="floatingOptions"
     class="votion-floating votion-bubble"
     :class="context?.themeClass.value"
     :style="{ zIndex: context?.zIndex.value }"

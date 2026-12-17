@@ -134,7 +134,34 @@ describe('VotionEditor component', () => {
   it('applies the theme and locale', async () => {
     const { wrapper } = await render({ theme: 'dark', locale: 'pl', modelValue: { type: 'doc', content: [{ type: 'paragraph' }] } })
     expect(wrapper.find('.votion').classes()).toContain('votion--dark')
-    expect(wrapper.find('p[data-placeholder]').attributes('data-placeholder')).toContain('Pisz')
+    expect(wrapper.find('p[data-placeholder]').attributes('data-placeholder')).toContain('Naciśnij')
+  })
+
+  it('shows the empty toggle hint in an open toggle until the caret enters it', async () => {
+    const { wrapper } = await render({ modelValue: { type: 'doc', content: [{ type: 'details', content: [{ type: 'detailsSummary', content: [{ type: 'text', text: 'child' }] }, { type: 'detailsContent', content: [{ type: 'paragraph' }] }] }] } })
+    const line = () => wrapper.find('[data-type="detailsContent"] p')
+    expect(line().attributes('data-empty-toggle')).toBe('Empty toggle. Click or drop blocks inside.')
+    const editor = (wrapper.vm as unknown as Exposed).editor
+    editor.chain().focus().insertContentAt(9, 'x').run()
+    await tick()
+    expect(line().attributes('data-empty-toggle')).toBeUndefined()
+  })
+
+  it('names empty list, to-do and quote lines and numbers headings like Notion', async () => {
+    const { wrapper } = await render({
+      modelValue: {
+        type: 'doc',
+        content: [
+          { type: 'paragraph', content: [{ type: 'text', text: 'x' }] },
+          { type: 'heading', attrs: { level: 2 } },
+          { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph' }] }, { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'item' }] }, { type: 'paragraph' }] }] },
+          { type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: false }, content: [{ type: 'paragraph' }] }] },
+          { type: 'blockquote', content: [{ type: 'paragraph' }] },
+        ],
+      },
+    })
+    expect(wrapper.find('h2').attributes('data-placeholder')).toBe('Heading 2')
+    expect(wrapper.findAll('p[data-block-placeholder]').map((line) => line.attributes('data-block-placeholder'))).toEqual(['List', 'Type @ to assign or add a due date', 'Empty quote'])
   })
 
   it('rebuilds when locale changes and keeps the content', async () => {

@@ -197,7 +197,9 @@ function turnInto(item: CommandItem) {
 }
 
 function textRange(target: { node: ProseMirrorNode; pos: number }) {
-  return { from: target.pos + 1, to: target.pos + target.node.nodeSize - 1 }
+  const doc = props.editor.state.doc
+  const range = TextSelection.between(doc.resolve(target.pos + 1), doc.resolve(target.pos + target.node.nodeSize - 1))
+  return { from: range.from, to: range.to }
 }
 
 function setTextColor(color: ColorToken) {

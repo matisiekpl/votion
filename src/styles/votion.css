@@ -726,6 +726,14 @@
   content: attr(data-placeholder);
 }
 
+.votion:not(.votion--readonly) .votion-content p.is-empty[data-empty-toggle]:not(.votion-focused)::before {
+  content: attr(data-empty-toggle);
+}
+
+.votion .votion-content p.is-empty.votion-focused[data-block-placeholder]::before {
+  content: attr(data-block-placeholder);
+}
+
 .votion.votion--readonly .votion-content .is-empty::before,
 .votion .votion-content .votion-block.is-empty::before,
 .votion .votion-content p.is-empty:has(> .votion-upload)::before {

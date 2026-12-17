@@ -87,6 +87,24 @@ test.describe('block handle', () => {
     await expect(mainEditor(page).locator('ul[data-type=taskList] p', { hasText: 'Type' })).toBeVisible()
   })
 
+  test('drops a text block on the lower half of a list item after it and splits the list', async ({ page }) => {
+    await openDemo(page)
+    const editor = mainEditor(page)
+    const { handle } = await hoverBlock(page, 'Owner')
+    const grip = handle.locator('[data-handle=grip]')
+    const gripBox = (await grip.boundingBox())!
+    const targetBox = (await editor.locator('li p', { hasText: 'Design' }).boundingBox())!
+    await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(targetBox.x + 10, targetBox.y + targetBox.height - 3, { steps: 12 })
+    await page.mouse.up()
+    await expect.poll(async () => {
+      const types = await topLevelTypes(page)
+      const start = types.indexOf('taskList')
+      return types.slice(start, start + 4)
+    }).toEqual(['taskList', 'bulletList', 'paragraph', 'bulletList'])
+  })
+
   test('drags a block to a new position with the mouse', async ({ page }) => {
     await openDemo(page)
     const editor = mainEditor(page)

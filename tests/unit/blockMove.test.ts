@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Editor, JSONContent } from '@tiptap/core'
+import { Fragment, Slice } from '@tiptap/pm/model'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
+import { dropPoint } from '@tiptap/pm/transform'
 import { defineBlock } from '../../src/blocks/defineBlock'
-import { findMovableBlock } from '../../src/extensions/blockMove'
+import { dropBeside, dropBetweenItems, findMovableBlock } from '../../src/extensions/blockMove'
 import { selectBlockMeta, spansBlocks } from '../../src/extensions/blockSelection'
 import { findNodes } from '../../src/api/nodes'
 import { connectLocalPeers } from '../../src/collaboration/localSync'
@@ -449,5 +451,31 @@ describe('several selected blocks', () => {
     const { from, to } = editor.state.selection
     expect(editor.state.doc.textBetween(from, to, '/')).toBe('kz/ab')
     expect(spansBlocks(editor.state)).toBe(true)
+  })
+})
+
+describe('dropping a block on a list item', () => {
+  const item = (text: string): JSONContent => ({ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
+  const content: JSONContent = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Owner' }] }, { type: 'bulletList', content: [item('Design'), item('Engineering')] }] }
+
+  async function drop(text: string) {
+    const editor = await make(content)
+    placeCursor(editor, text)
+    const owner = editor.state.doc.child(0)
+    const slice = new Slice(Fragment.from(owner), 0, 0)
+    const head = editor.state.selection.head
+    const target = dropBeside(editor.state.doc, dropPoint(editor.state.doc, head, slice) ?? head, slice)
+    const tr = editor.state.tr.delete(0, owner.nodeSize)
+    expect(dropBetweenItems(tr, tr.mapping.map(target), slice)).toBe(true)
+    editor.view.dispatch(tr)
+    return editor.state.doc.toString()
+  }
+
+  it('puts the block between the items and splits the list like Notion', async () => {
+    expect(await drop('Design')).toContain('doc(bulletList(listItem(paragraph("Design"))), paragraph("Owner"), bulletList(listItem(paragraph("Engineering"))), paragraph)')
+  })
+
+  it('puts the block after the list when dropped on the last item', async () => {
+    expect(await drop('Engineering')).toContain('doc(bulletList(listItem(paragraph("Design")), listItem(paragraph("Engineering"))), paragraph("Owner")')
   })
 })

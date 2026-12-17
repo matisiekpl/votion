@@ -1,6 +1,7 @@
 import { Extension, type Editor } from '@tiptap/core'
-import type { Node as ProseMirrorNode, NodeRange, ResolvedPos } from '@tiptap/pm/model'
-import { NodeSelection, TextSelection, type Selection, type Transaction } from '@tiptap/pm/state'
+import type { Node as ProseMirrorNode, NodeRange, ResolvedPos, Slice } from '@tiptap/pm/model'
+import { NodeSelection, Plugin, TextSelection, type Selection, type Transaction } from '@tiptap/pm/state'
+import { dropPoint } from '@tiptap/pm/transform'
 import type { EditorView } from '@tiptap/pm/view'
 import type { BehaviorStorage } from './behavior'
 import { selectBlockMeta, spansBlocks } from './blockSelection'
@@ -345,8 +346,79 @@ function moveCommand(direction: MoveDirection) {
   }
 }
 
+export function dropBeside(doc: ProseMirrorNode, position: number, slice: Slice, below?: (item: number) => boolean | undefined): number {
+  const first = slice.content.firstChild
+  if (!first || itemTypes.has(first.type.name)) {
+    return position
+  }
+  const $position = doc.resolve(position)
+  for (let depth = $position.depth; depth > 0; depth--) {
+    if (itemTypes.has($position.node(depth).type.name)) {
+      const after = below?.($position.before(depth)) ?? $position.index(depth) > 0
+      return after ? $position.after(depth) : $position.before(depth)
+    }
+  }
+  return position
+}
+
+export function dropBetweenItems(tr: Transaction, position: number, slice: Slice): boolean {
+  const $position = tr.doc.resolve(position)
+  if (!listTypes.has($position.parent.type.name)) {
+    return false
+  }
+  let target = position
+  if ($position.index() === 0) {
+    target = $position.before()
+  } else if ($position.index() === $position.parent.childCount) {
+    target = $position.after()
+  } else {
+    tr.split(position)
+    target = position + 1
+  }
+  tr.replaceRange(target, target, slice)
+  return true
+}
+
 export const BlockMove = Extension.create({
   name: 'votionBlockMove',
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          handleDrop: (view, event, slice, moved) => {
+            const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY })
+            if (!moved || !coordinates) {
+              return false
+            }
+            const target = dropBeside(view.state.doc, dropPoint(view.state.doc, coordinates.pos, slice) ?? coordinates.pos, slice, (item) => {
+              const line = view.nodeDOM(item + 1)
+              if (!(line instanceof HTMLElement)) {
+                return undefined
+              }
+              const rect = line.getBoundingClientRect()
+              return event.clientY > rect.top + rect.height / 2
+            })
+            if (!listTypes.has(view.state.doc.resolve(target).parent.type.name)) {
+              return false
+            }
+            const tr = view.state.tr
+            const dragging = view.dragging as { node?: NodeSelection } | null
+            if (dragging?.node) {
+              dragging.node.replace(tr)
+            } else {
+              tr.deleteSelection()
+            }
+            if (!dropBetweenItems(tr, tr.mapping.map(target), slice)) {
+              return false
+            }
+            view.dispatch(tr.scrollIntoView().setMeta('uiEvent', 'drop'))
+            return true
+          },
+        },
+      }),
+    ]
+  },
 
   addCommands() {
     return {

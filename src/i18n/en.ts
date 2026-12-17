@@ -1,8 +1,12 @@
 export const en = {
-  placeholderParagraph: "Write, or press '/' for commands…",
+  placeholderParagraph: 'Press / to insert blocks',
   placeholderHeading: 'Heading',
   placeholderTitle: 'Untitled',
   placeholderToggle: 'Toggle',
+  placeholderEmptyToggle: 'Empty toggle. Click or drop blocks inside.',
+  placeholderList: 'List',
+  placeholderTask: 'Type @ to assign or add a due date',
+  placeholderQuote: 'Empty quote',
   placeholderCallout: 'Write something…',
   slashPlaceholder: 'Type to search',
   closeMenu: 'Close menu',

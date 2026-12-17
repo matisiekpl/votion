@@ -1,10 +1,14 @@
 import type { Labels } from './en'
 
 export const pl: Labels = {
-  placeholderParagraph: "Pisz lub naciśnij '/', aby wybrać blok…",
+  placeholderParagraph: 'Naciśnij /, aby wstawić bloki',
   placeholderHeading: 'Nagłówek',
   placeholderTitle: 'Bez tytułu',
   placeholderToggle: 'Rozwijana lista',
+  placeholderEmptyToggle: 'Pusta lista rozwijana. Kliknij lub upuść bloki w środku.',
+  placeholderList: 'Lista',
+  placeholderTask: 'Wpisz @, aby przypisać osobę lub dodać termin',
+  placeholderQuote: 'Pusty cytat',
   placeholderCallout: 'Napisz coś…',
   slashPlaceholder: 'Wpisz, aby wyszukać',
   closeMenu: 'Zamknij menu',

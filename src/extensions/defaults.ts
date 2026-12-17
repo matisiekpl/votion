@@ -9,6 +9,9 @@ import Image from '@tiptap/extension-image'
 import Collaboration from '@tiptap/extension-collaboration'
 import CollaborationCaret from '@tiptap/extension-collaboration-caret'
 import { Markdown } from '@tiptap/markdown'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import { Plugin } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { Labels } from '../i18n'
 import type { CollaborationOptions, CollaborationUser, CommandItem, LinkClickEvent, PlaceholderOption, UploadError, UploadHandler, UploadLimits } from '../types'
 import type { VotionBlock } from '../blocks/defineBlock'
@@ -90,6 +93,25 @@ export function defaultCaretLabel(user: CollaborationUser): HTMLElement {
   return caret
 }
 
+function blockPlaceholders(doc: ProseMirrorNode, labels: Labels): DecorationSet {
+  const names: Record<string, string> = { listItem: labels.placeholderList, taskItem: labels.placeholderTask, blockquote: labels.placeholderQuote }
+  const decorations: Decoration[] = []
+  doc.descendants((node, pos, parent, index) => {
+    if (node.type.name !== 'paragraph' || node.content.size > 0 || !parent) {
+      return true
+    }
+    const name = index === 0 ? names[parent.type.name] : undefined
+    if (name) {
+      decorations.push(Decoration.node(pos, pos + node.nodeSize, { 'data-block-placeholder': name }))
+    }
+    if (parent.type.name === 'detailsContent' && parent.childCount === 1) {
+      decorations.push(Decoration.node(pos, pos + node.nodeSize, { 'data-empty-toggle': labels.placeholderEmptyToggle }))
+    }
+    return false
+  })
+  return DecorationSet.create(doc, decorations)
+}
+
 function placeholderText(option: PlaceholderOption | undefined, labels: Labels, withTitle: boolean) {
   return ({ node, pos }: { node: { type: { name: string }; attrs: Record<string, unknown> }; pos: number }) => {
     const isTitle = withTitle && pos === 0 && node.type.name === 'heading'
@@ -104,7 +126,7 @@ function placeholderText(option: PlaceholderOption | undefined, labels: Labels, 
       return overrides.title ?? labels.placeholderTitle
     }
     if (node.type.name === 'heading') {
-      return overrides.heading ?? labels.placeholderHeading
+      return overrides.heading ?? `${labels.placeholderHeading} ${node.attrs.level}`
     }
     if (node.type.name === 'detailsSummary') {
       return labels.placeholderToggle
@@ -166,6 +188,10 @@ export function createExtensions(options: CreateExtensionsOptions): AnyExtension
       includeChildren: true,
       showOnlyCurrent: false,
       placeholder: placeholderText(options.placeholder, labels, withTitle) as never,
+    }),
+    Extension.create({
+      name: 'votionBlockPlaceholders',
+      addProseMirrorPlugins: () => [new Plugin({ props: { decorations: (state) => blockPlaceholders(state.doc, labels) } })],
     }),
     Focus.configure({ className: 'votion-focused', mode: 'deepest' }),
     Markdown,

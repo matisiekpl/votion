@@ -293,8 +293,31 @@ test.describe('notion behaviours', () => {
   test('shows the placeholder of an empty document without focus', async ({ page }) => {
     await openDemo(page)
     const placeholder = (locator: import('@playwright/test').Locator) => locator.evaluate((element) => getComputedStyle(element, '::before').content)
-    expect(await placeholder(page.getByTestId('peer-a').locator('.votion-content p').first())).toContain('Write')
+    expect(await placeholder(page.getByTestId('peer-a').locator('.votion-content p').first())).toContain('Press / to insert blocks')
     expect(await placeholder(page.getByTestId('field-note').locator('.votion-content p'))).toBe('"Empty"')
+  })
+
+  test('shows the empty toggle hint until the caret enters the toggle', async ({ page }) => {
+    await openDemo(page)
+    const editor = mainEditor(page)
+    await clickEndOf(editor, 'Can we move')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('> child')
+    const line = editor.locator('[data-type="detailsContent"] p').last()
+    const placeholder = () => line.evaluate((element) => getComputedStyle(element, '::before').content)
+    await expect.poll(placeholder).toBe('"Empty toggle. Click or drop blocks inside."')
+    await line.click()
+    await expect.poll(placeholder).toBe('"Press / to insert blocks"')
+  })
+
+  test('shows List in an empty bullet with the caret like Notion', async ({ page }) => {
+    await openDemo(page)
+    const editor = mainEditor(page)
+    await clickEndOf(editor, 'Can we move')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('- ')
+    const line = editor.locator('ul p').last()
+    await expect.poll(() => line.evaluate((element) => getComputedStyle(element, '::before').content)).toBe('"List"')
   })
 
   test('starts a document without a title with any block', async ({ page }) => {

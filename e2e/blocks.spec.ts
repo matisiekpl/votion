@@ -47,8 +47,8 @@ test.describe('block handle', () => {
     await hoverBlock(page, 'Owner')
     await page.getByTestId('main-editor').locator('[data-handle=grip]').click()
     await page.locator('.votion-block-menu [data-action=moveUp]').click()
-    const types = await topLevelTypes(page)
-    expect(types.indexOf('callout')).toBeGreaterThan(types.findIndex((type, index) => type === 'paragraph' && index > 1))
+    await expect(editor.locator('.votion-callout').first().locator('p', { hasText: 'Owner' })).toHaveCount(1)
+    expect((await topLevelTypes(page)).slice(1, 4)).toEqual(['paragraph', 'callout', 'taskList'])
   })
 
   test('closes the block menu on escape and outside click', async ({ page }) => {

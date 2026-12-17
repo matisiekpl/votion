@@ -20,7 +20,9 @@ export const Toggle = Details.extend({
       const position = typeof props.getPos === 'function' ? props.getPos() : undefined
       const { from } = props.editor.state.selection
       if (props.editor.view.hasFocus() && position !== undefined && from > position && from < position + props.node.nodeSize) {
-        setTimeout(() => (nodeView.dom as HTMLElement).querySelector<HTMLButtonElement>(':scope > button')?.click())
+        setTimeout(() => {
+          if (!props.editor.isDestroyed) (nodeView.dom as HTMLElement).querySelector<HTMLButtonElement>(':scope > button')?.click()
+        })
       }
       return nodeView
     }

@@ -1,9 +1,9 @@
 import { Extension, type Editor } from '@tiptap/core'
-import type { Node as ProseMirrorNode, ResolvedPos } from '@tiptap/pm/model'
+import type { Node as ProseMirrorNode, NodeRange, ResolvedPos } from '@tiptap/pm/model'
 import { NodeSelection, TextSelection, type Selection, type Transaction } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 import type { BehaviorStorage } from './behavior'
-import { selectBlockMeta } from './blockSelection'
+import { selectBlockMeta, spansBlocks } from './blockSelection'
 import type { ResolvedBlockDefinition } from '../blocks/defineBlock'
 
 declare module '@tiptap/core' {
@@ -29,6 +29,7 @@ export interface MovableBlock {
 
 const itemTypes = new Set(['listItem', 'taskItem'])
 export const listTypes = new Set(['bulletList', 'orderedList', 'taskList'])
+export const containerTypes = new Set(['callout', 'detailsContent'])
 
 function blockFromResolved(resolved: ResolvedPos, depth: number): MovableBlock {
   return {
@@ -65,13 +66,15 @@ export function findMovableBlock(selection: Selection): MovableBlock | null {
   const parent = resolved.node(depth - 1)
   if (itemTypes.has(parent.type.name) && resolved.index(depth - 1) === 0 && depth - 1 > 0) {
     depth--
-  } else if (parent.type.name === 'detailsSummary' && depth - 2 > 0) {
-    depth -= 2
+  } else if (resolved.node(depth).type.name === 'detailsSummary') {
+    depth--
+  } else if (parent.type.name === 'blockquote') {
+    depth--
   }
   return blockFromResolved(resolved, depth)
 }
 
-function isFixed(editor: Editor, node: ProseMirrorNode): boolean {
+export function isFixed(editor: Editor, node: ProseMirrorNode): boolean {
   const behavior = (editor.storage as unknown as { votionBehavior?: BehaviorStorage }).votionBehavior
   if (behavior?.lockedNodes.has(node.type.name)) {
     return true
@@ -85,7 +88,7 @@ export function isTitle(editor: Editor, block: MovableBlock, index: number): boo
   return !!withTitle && block.parent.type.name === 'doc' && index === 0
 }
 
-function setMovedSelection(transaction: Transaction, selection: Selection, delta: number) {
+export function setMovedSelection(transaction: Transaction, selection: Selection, delta: number) {
   if (selection instanceof NodeSelection) {
     transaction.setSelection(NodeSelection.create(transaction.doc, selection.from + delta))
   } else {
@@ -161,7 +164,106 @@ function moveAcrossLists(editor: Editor, transaction: Transaction, block: Movabl
   return true
 }
 
+export function isOpenContainer(editor: Editor, node: ProseMirrorNode, position: number): boolean {
+  if (node.type.name === 'callout') {
+    return true
+  }
+  const element = node.type.name === 'details' ? editor.view.nodeDOM(position) : null
+  return element instanceof HTMLElement && element.classList.contains('is-open')
+}
+
+function moveAcrossContainers(editor: Editor, transaction: Transaction, block: MovableBlock, direction: MoveDirection, dispatch: boolean): boolean | null {
+  const $block = transaction.doc.resolve(block.position)
+  const siblingIndex = direction === 'up' ? block.index - 1 : block.index + 1
+  let target: number
+  let replace: { from: number; to: number } | null = null
+  if (siblingIndex < 0 || siblingIndex >= block.parent.childCount) {
+    if (!containerTypes.has(block.parent.type.name)) {
+      return null
+    }
+    const depth = block.parent.type.name === 'detailsContent' ? $block.depth - 1 : $block.depth
+    target = direction === 'up' ? $block.before(depth) : $block.after(depth)
+  } else {
+    const sibling = block.parent.child(siblingIndex)
+    const siblingPosition = direction === 'up' ? block.position - sibling.nodeSize : block.position + block.node.nodeSize
+    if (!isOpenContainer(editor, sibling, siblingPosition)) {
+      return null
+    }
+    if (isFixed(editor, block.node) || isFixed(editor, sibling)) {
+      return false
+    }
+    const inner = sibling.type.name === 'details' ? sibling.lastChild! : sibling
+    const innerStart = sibling.type.name === 'details' ? siblingPosition + 1 + sibling.firstChild!.nodeSize + 1 : siblingPosition + 1
+    const innerEnd = innerStart + inner.content.size
+    const only = inner.childCount === 1 ? inner.firstChild! : null
+    if (only?.type.name === 'paragraph' && only.content.size === 0) {
+      replace = { from: innerStart, to: innerEnd }
+    }
+    target = direction === 'up' ? innerEnd : innerStart
+  }
+  if (isFixed(editor, block.node)) {
+    return false
+  }
+  if (!dispatch) {
+    return true
+  }
+  const selection = transaction.selection
+  const steps = transaction.steps.length
+  if (block.parent.childCount === 1) {
+    transaction.replaceWith(block.position, block.position + block.node.nodeSize, transaction.doc.type.schema.nodes.paragraph!.create())
+  } else {
+    transaction.delete(block.position, block.position + block.node.nodeSize)
+  }
+  const mapping = transaction.mapping.slice(steps)
+  const position = replace ? mapping.map(replace.from) : mapping.map(target)
+  if (replace) {
+    transaction.replaceWith(position, mapping.map(replace.to), block.node)
+  } else {
+    transaction.insert(position, block.node)
+  }
+  setMovedSelection(transaction, selection, position - block.position)
+  return true
+}
+
+export function selectedRange(editor: Editor, selection: Selection): NodeRange | null {
+  const range = spansBlocks(editor.state) || !selection.$from.sameParent(selection.$to) ? selection.$from.blockRange(selection.$to) : null
+  return range && range.endIndex - range.startIndex > 1 ? range : null
+}
+
+function moveSelectedBlocks(editor: Editor, transaction: Transaction, direction: MoveDirection, dispatch: boolean): boolean | null {
+  const selection = transaction.selection
+  const range = selectedRange(editor, selection)
+  if (!range) {
+    return null
+  }
+  const siblingIndex = direction === 'up' ? range.startIndex - 1 : range.endIndex
+  if (siblingIndex < 0 || siblingIndex >= range.parent.childCount) {
+    return false
+  }
+  const sibling = range.parent.child(siblingIndex)
+  const nodes: ProseMirrorNode[] = []
+  for (let index = range.startIndex; index < range.endIndex; index++) {
+    nodes.push(range.parent.child(index))
+  }
+  const block = { node: sibling, position: 0, parent: range.parent, index: siblingIndex, parentStart: range.$from.start(range.depth) }
+  if (isFixed(editor, sibling) || nodes.some((node) => isFixed(editor, node)) || isTitle(editor, block, siblingIndex) || isTitle(editor, block, range.startIndex)) {
+    return false
+  }
+  if (!dispatch) {
+    return true
+  }
+  const start = direction === 'up' ? range.start - sibling.nodeSize : range.start
+  const end = direction === 'up' ? range.end : range.end + sibling.nodeSize
+  transaction.replaceWith(start, end, direction === 'up' ? [...nodes, sibling] : [sibling, ...nodes])
+  setMovedSelection(transaction, selection, direction === 'up' ? -sibling.nodeSize : sibling.nodeSize)
+  return true
+}
+
 export function moveBlock(editor: Editor, transaction: Transaction, direction: MoveDirection, dispatch: boolean): boolean {
+  const selected = moveSelectedBlocks(editor, transaction, direction, dispatch)
+  if (selected !== null) {
+    return selected
+  }
   const block = findMovableBlock(transaction.selection)
   if (!block) {
     return false
@@ -169,6 +271,10 @@ export function moveBlock(editor: Editor, transaction: Transaction, direction: M
   const across = moveAcrossLists(editor, transaction, block, direction, dispatch)
   if (across !== null) {
     return across
+  }
+  const container = moveAcrossContainers(editor, transaction, block, direction, dispatch)
+  if (container !== null) {
+    return container
   }
   const siblingIndex = direction === 'up' ? block.index - 1 : block.index + 1
   if (siblingIndex < 0 || siblingIndex >= block.parent.childCount) {
@@ -224,6 +330,9 @@ function moveCommand(direction: MoveDirection) {
     const element = block ? editor.view.nodeDOM(block.position) : null
     const before = element instanceof HTMLElement ? element.getBoundingClientRect() : null
     const moved = moveBlock(editor, tr, direction, true)
+    if (moved && spansBlocks(editor.state)) {
+      tr.setMeta(selectBlockMeta, true)
+    }
     if (moved) {
       queueMicrotask(() => {
         const updated = findMovableBlock(editor.state.selection)
@@ -246,6 +355,22 @@ export const BlockMove = Extension.create({
       duplicateBlock:
         () =>
         ({ editor, tr, dispatch }) => {
+          const range = selectedRange(editor, tr.selection)
+          if (range) {
+            const nodes: ProseMirrorNode[] = []
+            for (let index = range.startIndex; index < range.endIndex; index++) {
+              const node = range.parent.child(index)
+              if (isFixed(editor, node)) {
+                return false
+              }
+              nodes.push(node.type.create({ ...node.attrs, id: null }, node.content, node.marks))
+            }
+            if (dispatch) {
+              tr.insert(range.end, nodes)
+              tr.setSelection(TextSelection.between(tr.doc.resolve(range.end), tr.doc.resolve(range.end + range.end - range.start))).setMeta(selectBlockMeta, true)
+            }
+            return true
+          }
           const block = findMovableBlock(tr.selection)
           if (!block || isFixed(editor, block.node)) {
             return false

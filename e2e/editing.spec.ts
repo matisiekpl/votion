@@ -127,14 +127,14 @@ test.describe('block boundaries', () => {
     await expect.poll(() => blockTexts(editor)).toEqual(before)
   })
 
-  test('backspace after an isolating block selects it instead of merging', async ({ page }) => {
+  test('backspace after a callout appends the block to its last line', async ({ page }) => {
     await openDemo(page)
     const editor = mainEditor(page)
     await editor.locator('p', { hasText: 'Owner' }).click()
     await toLineStart(page)
     await page.keyboard.press('Backspace')
     await expect(editor.locator('.votion-callout')).toHaveCount(1)
-    await expect(editor.locator('p', { hasText: 'Owner' })).toBeVisible()
+    await expect(editor.locator('.votion-callout p', { hasText: 'Owner' })).toBeVisible()
   })
 
   test('markdown shortcuts create blocks', async ({ page }) => {

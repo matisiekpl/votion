@@ -161,6 +161,22 @@ describe('block keyboard', () => {
     ],
   }
 
+  it('walks over a closed toggle as one block', async () => {
+    editor = await createTestEditor({ withTitle: true, content: { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Title' }] }, { type: 'paragraph', content: [{ type: 'text', text: 'pre' }] }, { type: 'details', content: [{ type: 'detailsSummary', content: [{ type: 'text', text: 'Head' }] }, { type: 'detailsContent', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Kid' }] }] }] }, { type: 'paragraph', content: [{ type: 'text', text: 'After' }] }] } })
+    placeCursor(editor, 'pre', 1)
+    pressKey(editor, 'Escape')
+    pressKey(editor, 'ArrowDown')
+    expect(highlighted(editor)).toEqual(['HeadKid'])
+    pressKey(editor, 'ArrowDown')
+    expect(highlighted(editor)).toEqual(['After'])
+    pressKey(editor, 'ArrowUp')
+    pressKey(editor, 'ArrowUp')
+    expect(highlighted(editor)).toEqual(['pre'])
+    pressKey(editor, 'ArrowDown', { shiftKey: true })
+    pressKey(editor, 'ArrowDown', { shiftKey: true })
+    expect(highlighted(editor)).toEqual(['pre', 'HeadKid', 'After'])
+  })
+
   it('selects the current block on Escape and walks blocks and list items with the arrows', async () => {
     editor = await createTestEditor({ withTitle: true, content: listDocument })
     placeCursor(editor, 'alpha', 2)
@@ -205,6 +221,51 @@ describe('block keyboard', () => {
     expect(editor.state.selection.empty).toBe(true)
     expect(editor.state.selection.$from.parent.textContent).toBe('one')
     expect(editor.state.selection.$from.parentOffset).toBe(3)
+  })
+
+  it('clears the block selection on a second Escape', async () => {
+    editor = await createTestEditor({ withTitle: true, content: listDocument })
+    placeCursor(editor, 'alpha', 2)
+    pressKey(editor, 'Escape')
+    pressKey(editor, 'ArrowDown', { shiftKey: true })
+    expect(highlighted(editor)).toEqual(['alpha', 'one'])
+    expect(pressKey(editor, 'Escape')).toBe(true)
+    expect(highlighted(editor)).toEqual([])
+    expect(spansBlocks(editor.state)).toBe(false)
+    expect(editor.state.selection.$from.parent.textContent).toBe('alpha')
+  })
+
+  it('moves a selection of several blocks to the single block past its edge with a plain arrow', async () => {
+    editor = await createTestEditor({ content: paragraphs('one', 'two', 'three', 'four') })
+    vi.spyOn(editor.view, 'endOfTextblock').mockReturnValue(false)
+    placeCursor(editor, 'three', 1)
+    pressKey(editor, 'Escape')
+    pressKey(editor, 'ArrowUp', { shiftKey: true })
+    expect(highlighted(editor)).toEqual(['two', 'three'])
+    expect(pressKey(editor, 'ArrowUp')).toBe(true)
+    expect(highlighted(editor)).toEqual(['one'])
+    pressKey(editor, 'ArrowDown', { shiftKey: true })
+    pressKey(editor, 'ArrowDown', { shiftKey: true })
+    expect(highlighted(editor)).toEqual(['one', 'two', 'three'])
+    expect(pressKey(editor, 'ArrowDown')).toBe(true)
+    expect(highlighted(editor)).toEqual(['four'])
+  })
+
+  it.each([
+    ['ArrowDown', 'ArrowLeft', ['three']],
+    ['ArrowDown', 'ArrowRight', ['three']],
+    ['ArrowUp', 'ArrowRight', ['one']],
+    ['ArrowUp', 'ArrowLeft', ['one']],
+  ])('keeps only the head block after shift %s and %s', async (extend, key, expected) => {
+    editor = await createTestEditor({ content: paragraphs('one', 'two', 'three') })
+    vi.spyOn(editor.view, 'endOfTextblock').mockReturnValue(false)
+    placeCursor(editor, 'two', 1)
+    pressKey(editor, 'Escape')
+    pressKey(editor, extend, { shiftKey: true })
+    expect(pressKey(editor, key)).toBe(true)
+    expect(highlighted(editor)).toEqual(expected)
+    expect(pressKey(editor, key, { shiftKey: true })).toBe(true)
+    expect(highlighted(editor)).toEqual(expected)
   })
 
   it('keeps the title out of the block selection', async () => {

@@ -39,6 +39,7 @@ export const Slash = Extension.create<SlashOptions>({
         pluginKey: slashPluginKey,
         char: '/',
         allowedPrefixes: [' '],
+        allowSpaces: true,
         decorationClass: 'votion-slash-query',
         decorationContent: options.placeholder,
         container: options.container(),
@@ -54,7 +55,14 @@ export const Slash = Extension.create<SlashOptions>({
           if (resolved.parent.type.spec.code) {
             return false
           }
-          return !(options.withTitle && resolved.depth === 1 && resolved.index(0) === 0)
+          if (options.withTitle && resolved.depth === 1 && resolved.index(0) === 0) {
+            return false
+          }
+          const query = state.doc.textBetween(range.from + 1, range.to)
+          if (/^\s/.test(query)) {
+            return false
+          }
+          return !/\s/.test(query) || filterCommands(options.items(), query, editor).length > 0
         },
         command: ({ editor, range, props }) => {
           if (props.disabled?.(editor)) {

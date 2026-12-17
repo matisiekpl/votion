@@ -1,5 +1,6 @@
 import type { Editor, Range } from '@tiptap/core'
 import type { ChainedCommands } from '@tiptap/core'
+import { TextSelection } from '@tiptap/pm/state'
 import type { CommandItem, CommandItems } from '../types'
 import type { Labels } from '../i18n'
 import { localize, type VotionBlock } from '../blocks/defineBlock'
@@ -64,7 +65,21 @@ function block(id: string, title: string, description: string, icon: CommandItem
       if (!range && isActive(editor)) {
         return
       }
-      run(editor, range, build)
+      const $from = range ? editor.state.doc.resolve(range.from) : null
+      if (!range || !$from || !turnInto || $from.parent.content.size <= range.to - range.from) {
+        run(editor, range, build)
+        return
+      }
+      run(editor, range, (chain, current) =>
+        build(
+          chain.command(({ tr }) => {
+            const position = tr.mapping.map($from.after())
+            tr.insert(position, current.schema.nodes.paragraph!.create()).setSelection(TextSelection.create(tr.doc, position + 1))
+            return true
+          }),
+          current,
+        ),
+      )
     },
   }
 }
@@ -178,7 +193,7 @@ function score(item: CommandItem, query: string): number | null {
   const title = normalize(item.title)
   const keywords = (item.keywords ?? []).map(normalize)
   const description = normalize(item.description ?? '')
-  if (title.startsWith(query)) {
+  if (title.startsWith(query) || title.replace(/\s+/g, '').startsWith(query.replace(/\s+/g, ''))) {
     return 0
   }
   if (title.split(/\s+/).some((word) => word.startsWith(query))) {

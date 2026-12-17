@@ -6,6 +6,9 @@ const replacements: [RegExp, string][] = [
   [/--$/, '—'],
   [/=>$/, '⇒'],
   [/!=$/, '≠'],
+  [/>=$/, '≥'],
+  [/<=$/, '≤'],
+  [/←>$/, '↔'],
 ]
 
 export const AutoReplace = Extension.create({

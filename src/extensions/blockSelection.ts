@@ -1,7 +1,8 @@
 import { Extension, type Editor } from '@tiptap/core'
 import { AllSelection, NodeSelection, Plugin, PluginKey, Selection, TextSelection, type EditorState } from '@tiptap/pm/state'
-import { findMovableBlock, isTitle, listTypes, type MovableBlock } from './blockMove'
+import { findMovableBlock, isFixed, isTitle, listTypes, type MovableBlock } from './blockMove'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 
 const blockSelectionKey = new PluginKey<boolean>('votionBlockSelection')
 
@@ -43,6 +44,8 @@ export const BlockSelection = Extension.create({
         })
         return end >= 0 && editor.commands.setTextSelection(end)
       },
+      Backspace: ({ editor }) => deleteSelectedBlocks(editor),
+      Delete: ({ editor }) => deleteSelectedBlocks(editor),
     }
   },
 
@@ -81,19 +84,10 @@ export const BlockSelection = Extension.create({
             if (!spansBlocks(state)) {
               return DecorationSet.empty
             }
-            const { from, to } = state.selection
-            const decorations: Decoration[] = []
-            state.doc.nodesBetween(from, to, (node, position) => {
-              if (!node.isBlock || containers.has(node.type.name)) {
-                return true
-              }
-              if (node.type.spec.selectable === false) {
-                return false
-              }
-              decorations.push(Decoration.node(position, position + node.nodeSize, { class: 'votion-block-selected' }))
-              return false
-            })
-            return DecorationSet.create(state.doc, decorations)
+            return DecorationSet.create(
+              state.doc,
+              selectedBlocks(state).map((block) => Decoration.node(block.position, block.position + block.node.nodeSize, { class: 'votion-block-selected' })),
+            )
           },
         },
       }),
@@ -148,16 +142,58 @@ function selectBlocks(editor: Editor, anchor: MovableBlock, head: MovableBlock):
 function moveBlockSelection(editor: Editor, direction: 1 | -1, extend: boolean): boolean {
   const { state } = editor
   const { selection } = state
-  if (!spansBlocks(state) || (!extend && !(selection instanceof NodeSelection))) {
+  if (!spansBlocks(state)) {
     return false
   }
   const anchor = selection instanceof NodeSelection ? findMovableBlock(selection) : blockAtSelectionEnd(state, selection.anchor, selection.anchor < selection.head ? 1 : -1)
-  const head = selection instanceof NodeSelection ? anchor : blockAtSelectionEnd(state, selection.head, selection.anchor < selection.head ? -1 : 1)
+  const head = selection instanceof NodeSelection ? anchor : extend ? blockAtSelectionEnd(state, selection.head, selection.anchor < selection.head ? -1 : 1) : blockAtSelectionEnd(state, direction < 0 ? selection.from : selection.to, -direction as 1 | -1)
   const target = head ? neighbourBlock(editor, head, direction) : null
   if (!anchor || !target) {
     return true
   }
   return selectBlocks(editor, extend ? anchor : target, target)
+}
+
+function collapseBlockSelection(editor: Editor): boolean {
+  const { state } = editor
+  const { selection } = state
+  if (!spansBlocks(state)) {
+    return false
+  }
+  const head = selection instanceof NodeSelection ? null : blockAtSelectionEnd(state, selection.head, selection.anchor < selection.head ? -1 : 1)
+  return head ? selectBlocks(editor, head, head) : true
+}
+
+export function selectedBlocks(state: EditorState): { node: ProseMirrorNode; position: number }[] {
+  const blocks: { node: ProseMirrorNode; position: number }[] = []
+  state.doc.nodesBetween(state.selection.from, state.selection.to, (node, position) => {
+    if (!node.isBlock || containers.has(node.type.name) || (node.firstChild?.isBlock && state.selection.from >= position + 1 + node.firstChild.nodeSize)) {
+      return true
+    }
+    if (node.type.spec.selectable !== false) {
+      blocks.push({ node, position })
+    }
+    return false
+  })
+  return blocks
+}
+
+function deleteSelectedBlocks(editor: Editor): boolean {
+  const { state } = editor
+  const { selection } = state
+  if (!(selection instanceof TextSelection) || !spansBlocks(state)) {
+    return false
+  }
+  const blocks = selectedBlocks(state).filter((block) => !isFixed(editor, block.node))
+  if (blocks.length === 0) {
+    return false
+  }
+  const transaction = state.tr
+  for (const block of blocks.reverse()) {
+    transaction.deleteRange(block.position, block.position + block.node.nodeSize)
+  }
+  editor.view.dispatch(transaction.setSelection(Selection.near(transaction.doc.resolve(transaction.mapping.map(blocks[blocks.length - 1]!.position)))).scrollIntoView())
+  return true
 }
 
 function skipDivider(editor: Editor, direction: 1 | -1): boolean {
@@ -188,7 +224,8 @@ export const BlockKeyboard = Extension.create({
       Escape: ({ editor }) => {
         const { state } = editor
         if (spansBlocks(state)) {
-          return false
+          editor.view.dispatch(state.tr.setSelection(Selection.near(state.doc.resolve(state.selection.from))))
+          return editor.commands.blur()
         }
         const block = findMovableBlock(state.selection)
         if (!block || (block.parent.type.name === 'doc' && isTitle(editor, block, block.index))) {
@@ -200,6 +237,7 @@ export const BlockKeyboard = Extension.create({
       ArrowDown: ({ editor }) => moveBlockSelection(editor, 1, false) || skipDivider(editor, 1),
       'Shift-ArrowUp': ({ editor }) => moveBlockSelection(editor, -1, true),
       'Shift-ArrowDown': ({ editor }) => moveBlockSelection(editor, 1, true),
+      ...Object.fromEntries(['ArrowLeft', 'ArrowRight', 'Shift-ArrowLeft', 'Shift-ArrowRight'].map((key) => [key, ({ editor }: { editor: Editor }) => collapseBlockSelection(editor)])),
       Tab: ({ editor }) => editor.state.selection instanceof NodeSelection && spansBlocks(editor.state),
     }
   },

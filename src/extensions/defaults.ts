@@ -16,7 +16,7 @@ import { builtinBlocks } from '../blocks/builtin'
 import { Highlight, TextColor, VotionLink } from './marks'
 import { VotionYoutube } from './youtube'
 import { Video } from './video'
-import { QuoteShortcut, TaskShortcut } from './taskShortcut'
+import { QuoteShortcut, TaskShortcut, TurnIntoShortcut } from './taskShortcut'
 import { BlockKeyboard, BlockSelection } from './blockSelection'
 import { Origin } from './origin'
 import { Behavior, LockedDelete } from './behavior'
@@ -130,7 +130,7 @@ export function createExtensions(options: CreateExtensionsOptions): AnyExtension
       trailingNode: false,
       dropcursor: { class: 'votion-dropcursor', width: 3, color: false },
       heading: { levels: [1, 2, 3, 4, 5, 6] },
-      codeBlock: { enableTabIndentation: true, tabSize: 2 },
+      codeBlock: { enableTabIndentation: true, tabSize: 2, exitOnTripleEnter: false },
     }),
     ...(withTitle ? [Document.extend({ content: 'heading block*' })] : []),
     Paragraph.extend({
@@ -143,6 +143,7 @@ export function createExtensions(options: CreateExtensionsOptions): AnyExtension
     TaskItem.configure({ nested: true }),
     TaskShortcut,
     QuoteShortcut,
+    TurnIntoShortcut,
     AutoReplace,
     ToggleShortcut,
     BlockSelection,

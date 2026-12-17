@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Editor, JSONContent } from '@tiptap/core'
-import { NodeSelection } from '@tiptap/pm/state'
+import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { defineBlock } from '../../src/blocks/defineBlock'
 import { findMovableBlock } from '../../src/extensions/blockMove'
 import { selectBlockMeta, spansBlocks } from '../../src/extensions/blockSelection'
@@ -78,6 +78,94 @@ describe('block move', () => {
     expect(editor.commands.moveBlockDown()).toBe(true)
     expect(editor.state.doc.firstChild!.textContent).toBe('after')
     expect((editor.state.selection as NodeSelection).node.type.name).toBe('detailsSummary')
+  })
+
+  describe('across containers', () => {
+    const text = (value: string): JSONContent => ({ type: 'paragraph', content: [{ type: 'text', text: value }] })
+    const toggle = (...body: JSONContent[]): JSONContent => ({ type: 'details', content: [{ type: 'detailsSummary', content: [{ type: 'text', text: 'T' }] }, { type: 'detailsContent', content: body.length ? body : [{ type: 'paragraph' }] }] })
+    const callout = (...body: JSONContent[]): JSONContent => ({ type: 'callout', content: body })
+    const outline = (target: Editor) => {
+      const result: string[] = []
+      target.state.doc.descendants((node, _position, parent) => {
+        if (node.isTextblock) {
+          result.push(parent!.type.name === 'doc' ? node.textContent : `${parent!.type.name}>${node.textContent}`)
+        }
+      })
+      return result
+    }
+    const openToggles = (target: Editor) => {
+      target.state.doc.descendants((node, position) => {
+        if (node.type.name === 'details') {
+          ;(target.view.nodeDOM(position) as HTMLElement).querySelector<HTMLButtonElement>(':scope > button')!.click()
+        }
+      })
+    }
+
+    it('moves the whole toggle when the caret is in its title', async () => {
+      const editor = await make({ type: 'doc', content: [text('before'), toggle(text('body')), text('after')] })
+      placeCursor(editor, 'T')
+      expect(pressKey(editor, 'ArrowDown', { ctrlKey: true, shiftKey: true })).toBe(true)
+      expect(outline(editor)).toEqual(['before', 'after', 'details>T', 'detailsContent>body', ''])
+      expect(editor.state.selection.$from.parent.textContent).toBe('T')
+      expect(pressKey(editor, 'ArrowUp', { ctrlKey: true, shiftKey: true })).toBe(true)
+      expect(pressKey(editor, 'ArrowUp', { ctrlKey: true, shiftKey: true })).toBe(true)
+      expect(outline(editor)).toEqual(['details>T', 'detailsContent>body', 'before', 'after', ''])
+    })
+
+    it('moves the whole quote when the caret is in it', async () => {
+      const editor = await make({ type: 'doc', content: [text('before'), { type: 'blockquote', content: [text('quote')] }, text('after')] })
+      placeCursor(editor, 'quote')
+      expect(editor.commands.moveBlockUp()).toBe(true)
+      expect(outline(editor)).toEqual(['blockquote>quote', 'before', 'after'])
+      expect(editor.commands.moveBlockDown()).toBe(true)
+      expect(editor.commands.moveBlockDown()).toBe(true)
+      expect(outline(editor)).toEqual(['before', 'after', 'blockquote>quote', ''])
+    })
+
+    it('moves the only child of a toggle out above it and leaves the toggle empty', async () => {
+      const editor = await make({ type: 'doc', content: [text('before'), toggle(text('child')), text('after')] })
+      openToggles(editor)
+      placeCursor(editor, 'child')
+      expect(editor.commands.moveBlockUp()).toBe(true)
+      expect(outline(editor)).toEqual(['before', 'child', 'details>T', 'detailsContent>', 'after'])
+      expect(editor.state.selection.$from.parent.textContent).toBe('child')
+    })
+
+    it('moves a block into an open toggle and out below it', async () => {
+      const editor = await make({ type: 'doc', content: [text('before'), toggle(), text('after')] })
+      editor.view.hasFocus = () => true
+      openToggles(editor)
+      placeCursor(editor, 'before')
+      expect(editor.commands.moveBlockDown()).toBe(true)
+      await tick()
+      expect(outline(editor)).toEqual(['details>T', 'detailsContent>before', 'after'])
+      expect(editor.commands.moveBlockDown()).toBe(true)
+      await tick()
+      expect(outline(editor)).toEqual(['details>T', 'detailsContent>', 'before', 'after'])
+      expect(editor.commands.moveBlockUp()).toBe(true)
+      expect(outline(editor)).toEqual(['details>T', 'detailsContent>before', 'after'])
+    })
+
+    it('moves a block over a closed toggle', async () => {
+      const editor = await make({ type: 'doc', content: [text('before'), toggle(text('body')), text('after')] })
+      placeCursor(editor, 'before')
+      expect(editor.commands.moveBlockDown()).toBe(true)
+      expect(outline(editor)).toEqual(['details>T', 'detailsContent>body', 'before', 'after'])
+    })
+
+    it('moves blocks into, within and out of a callout', async () => {
+      const editor = await make({ type: 'doc', content: [text('before'), callout(text('c1'), text('c2')), text('after')] })
+      placeCursor(editor, 'c2')
+      expect(editor.commands.moveBlockUp()).toBe(true)
+      expect(outline(editor)).toEqual(['before', 'callout>c2', 'callout>c1', 'after'])
+      expect(editor.commands.moveBlockUp()).toBe(true)
+      expect(outline(editor)).toEqual(['before', 'c2', 'callout>c1', 'after'])
+      expect(editor.commands.moveBlockDown()).toBe(true)
+      expect(outline(editor)).toEqual(['before', 'callout>c2', 'callout>c1', 'after'])
+      placeCursor(editor, 'c1')
+      expect(editor.commands.moveBlockDown()).toBe(true)
+      expect(outline(editor)).toEqual(['before', 'callout>c2', 'c1', 'after'])
+    })
   })
 
   describe('across lists', () => {
@@ -273,5 +361,93 @@ describe('block move', () => {
     expect(textOf(left)[1]).toBe('a')
     expect(textOf(left).join('')).toContain('!')
     reconnect()
+  })
+})
+
+describe('several selected blocks', () => {
+  const select = async () => {
+    const editor = await make(paragraphs('a', 'b', 'c', 'd'))
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 4, 7)).setMeta(selectBlockMeta, true))
+    expect(editor.view.dom.querySelectorAll('.votion-block-selected')).toHaveLength(2)
+    return editor
+  }
+
+  it('moves every selected block and keeps them selected', async () => {
+    const editor = await select()
+    expect(pressKey(editor, 'ArrowDown', { ctrlKey: true, shiftKey: true })).toBe(true)
+    expect(listTexts(editor)).toEqual(['a', 'd', 'b', 'c'])
+    expect(spansBlocks(editor.state)).toBe(true)
+    expect(editor.view.dom.querySelectorAll('.votion-block-selected')).toHaveLength(2)
+    expect(pressKey(editor, 'ArrowUp', { ctrlKey: true, shiftKey: true })).toBe(true)
+    expect(pressKey(editor, 'ArrowUp', { ctrlKey: true, shiftKey: true })).toBe(true)
+    expect(listTexts(editor)).toEqual(['b', 'c', 'a', 'd'])
+    expect(pressKey(editor, 'ArrowUp', { ctrlKey: true, shiftKey: true })).toBe(false)
+  })
+
+  it.each(['Backspace', 'Delete'])('removes the selected blocks whole on %s', async (key) => {
+    const editor = await select()
+    expect(pressKey(editor, key)).toBe(true)
+    expect(listTexts(editor)).toEqual(['a', 'd'])
+    expect(editor.state.selection.$from.parent.textContent).toBe('d')
+  })
+
+  it('removes selected list items and a whole callout without leaving empty blocks', async () => {
+    const text = (value: string): JSONContent => ({ type: 'paragraph', content: [{ type: 'text', text: value }] })
+    const editor = await make({
+      type: 'doc',
+      content: [{ type: 'bulletList', content: ['a', 'b'].map((value) => ({ type: 'listItem', content: [text(value)] })) }, { type: 'callout', content: [text('c1'), text('c2')] }, text('d')],
+    })
+    const positions: Record<string, number> = {}
+    editor.state.doc.descendants((node, position) => {
+      if (node.isTextblock) {
+        positions[node.textContent] = position
+      }
+    })
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, positions.b! + 1, positions.c1! + 3)).setMeta(selectBlockMeta, true))
+    expect(editor.view.dom.querySelectorAll('.votion-block-selected')).toHaveLength(2)
+    expect(pressKey(editor, 'Backspace')).toBe(true)
+    expect(listTexts(editor)).toEqual(['a', 'd'])
+    expect(editor.state.doc.child(0).childCount).toBe(1)
+  })
+
+  it('keeps only the indented list items selected after tab', async () => {
+    const editor = await make({ type: 'doc', content: [{ type: 'bulletList', content: ['a', 'b', 'c'].map((value) => ({ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }] })) }] })
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 8, 14)).setMeta(selectBlockMeta, true))
+    expect(editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, '/')).toBe('b/c')
+    expect(pressKey(editor, 'Tab')).toBe(true)
+    const selected = Array.from(editor.view.dom.querySelectorAll('.votion-block-selected')).map((element) => element.textContent)
+    expect(selected).toEqual(['b', 'c'])
+  })
+
+  it('duplicates every selected block and selects the copies', async () => {
+    const editor = await select()
+    expect(pressKey(editor, 'd', { ctrlKey: true })).toBe(true)
+    expect(listTexts(editor)).toEqual(['a', 'b', 'c', 'b', 'c', 'd'])
+    const { from, to } = editor.state.selection
+    expect(from).toBeGreaterThan(9)
+    expect(editor.state.doc.textBetween(from, to, '/')).toBe('b/c')
+    expect(editor.view.dom.querySelectorAll('.votion-block-selected')).toHaveLength(2)
+  })
+
+  it('moves every block a partial text selection touches', async () => {
+    const editor = await createTestEditor({ content: paragraphs('kz', 'ab', 'c') })
+    editors.push(editor)
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 2, 6)))
+    expect(pressKey(editor, 'ArrowDown', { ctrlKey: true, shiftKey: true })).toBe(true)
+    expect(textOf(editor)).toEqual(['c', 'kz', 'ab'])
+    const { from, to } = editor.state.selection
+    expect(editor.state.doc.textBetween(from, to, '/')).toBe('z/a')
+    expect(spansBlocks(editor.state)).toBe(false)
+  })
+
+  it('duplicates every block a partial text selection touches and selects the copies', async () => {
+    const editor = await createTestEditor({ content: paragraphs('kz', 'ab', 'c') })
+    editors.push(editor)
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 2, 6)))
+    expect(pressKey(editor, 'd', { ctrlKey: true })).toBe(true)
+    expect(textOf(editor)).toEqual(['kz', 'ab', 'kz', 'ab', 'c'])
+    const { from, to } = editor.state.selection
+    expect(editor.state.doc.textBetween(from, to, '/')).toBe('kz/ab')
+    expect(spansBlocks(editor.state)).toBe(true)
   })
 })

@@ -141,4 +141,14 @@ describe('collaboration', () => {
     expect(textOf(restored)).toEqual(['persist me'])
     expect(restored.getJSON()).toEqual(editor.getJSON())
   })
+
+  it('opens a shared document that does not end with a paragraph', async () => {
+    const peer = createLocalPeer()
+    const heading = new Y.XmlElement('heading')
+    heading.insert(0, [new Y.XmlText('a heading long enough to exceed an empty document')])
+    peer.document.getXmlFragment('doc').insert(0, [heading])
+    const editor = await peerEditor(peer)
+    expect(editor.getJSON().content?.map((node) => node.type)).toEqual(['heading', 'paragraph'])
+    expect(editor.getJSON().content?.every((node) => node.attrs?.id)).toBe(true)
+  })
 })

@@ -65,7 +65,7 @@ export const UniqueIds = Extension.create<UniqueIdsOptions>({
     return [
       new Plugin({
         key: new PluginKey('votionUniqueIds'),
-        appendTransaction: (transactions, oldState, newState) => {
+        appendTransaction: (transactions, _oldState, newState) => {
           const initializing = transactions.some((transaction) => transaction.getMeta('votion:init'))
           const local = transactions.filter((transaction) => transaction.docChanged && !isChangeOrigin(transaction))
           if (!initializing && local.length === 0) {
@@ -73,7 +73,7 @@ export const UniqueIds = Extension.create<UniqueIdsOptions>({
           }
           const ranges = initializing
             ? [{ from: 0, to: newState.doc.content.size }]
-            : getChangedRanges(combineTransactionSteps(oldState.doc, local)).map((change) => change.newRange)
+            : getChangedRanges(combineTransactionSteps(local[0]!.before, local)).map((change) => change.newRange)
           const inRange = (position: number) => ranges.some((range) => position >= range.from && position <= range.to)
           const occurrences = new Map<string, Occurrence[]>()
           const missing: Occurrence[] = []

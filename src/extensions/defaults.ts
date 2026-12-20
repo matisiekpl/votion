@@ -31,6 +31,7 @@ import { LinkClick } from './linkClick'
 import { UniqueIds } from './ids'
 import { HistoryBoundary } from './historyBoundary'
 import { AtomPosition } from './atomPosition'
+import { CaretAnchor } from './caretAnchor'
 import { HeaderSlot } from './header'
 import { Toggle, ToggleShortcut } from './toggle'
 import { Paste } from './paste'
@@ -199,6 +200,7 @@ export function createExtensions(options: CreateExtensionsOptions): AnyExtension
     Origin,
     HistoryBoundary,
     AtomPosition,
+    CaretAnchor,
     HeaderSlot.configure({ element: options.header ?? null, afterTitle: withTitle }),
     Behavior.configure({ blocks: definitions, lockedNodes: options.lockedNodes ?? [], withTitle, trailingParagraph: !hasPinnedEnd }),
     LockedDelete,

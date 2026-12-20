@@ -164,6 +164,31 @@ test.describe('notion behaviours', () => {
     await expect(editor.locator('ul[data-type=taskList] li[data-checked=true]', { hasText: 'Done already' })).toBeVisible()
   })
 
+  test('draws the caret on the text line before a chip that starts a line', async ({ page }) => {
+    await openDemo(page)
+    const editor = mainEditor(page)
+    await newLineAfter(editor, 'Can we move')
+    await page.keyboard.type('@ada')
+    await expect(page.locator('.votion-mention-floating')).toContainText('Ada Lovelace')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type(' 40 mg')
+    await page.keyboard.press('Home')
+    const line = editor.locator('p', { hasText: '40 mg' })
+    const [caret, text] = await line.evaluate((element) => {
+      const range = document.createRange()
+      range.setStart(element.querySelector('.votion-caret-anchor')!.firstChild!, 1)
+      const words = Array.from(element.childNodes).find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.includes('40 mg'))!
+      const measured = document.createRange()
+      measured.selectNodeContents(words)
+      return [range.getBoundingClientRect(), measured.getBoundingClientRect()].map(({ top, height }) => ({ top, height }))
+    })
+    expect(Math.abs(caret.top - text.top)).toBeLessThanOrEqual(1)
+    expect(Math.abs(caret.height - text.height)).toBeLessThanOrEqual(1)
+    await page.keyboard.type('Dr ')
+    await expect(line).toHaveText(/^Dr .*Ada Lovelace\s+40 mg$/)
+    expect(JSON.stringify(await documentJson(page))).not.toContain('\u200B')
+  })
+
   test('keeps a partial text selection when dragging across blocks', async ({ page }) => {
     await openDemo(page)
     const editor = mainEditor(page)

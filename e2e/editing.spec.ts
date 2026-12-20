@@ -205,6 +205,21 @@ test.describe('notion behaviours', () => {
     expect(JSON.stringify(await documentJson(page))).not.toContain('\u200B')
   })
 
+  test('keeps a chip that starts a line on that line under a page that styles images as blocks', async ({ page }) => {
+    await openDemo(page)
+    await page.addStyleTag({ content: 'img { display: block; }' })
+    const editor = mainEditor(page)
+    await newLineAfter(editor, 'Can we move')
+    const line = editor.locator('p.votion-focused')
+    const empty = (await line.boundingBox())!
+    await page.keyboard.type('@ada')
+    await expect(page.locator('.votion-mention-floating')).toContainText('Ada Lovelace')
+    await page.keyboard.press('Enter')
+    await expect(line.locator('.votion-block--person')).toBeVisible()
+    expect((await line.boundingBox())!.height).toBeCloseTo(empty.height, 0)
+    await expect(page.locator('style[data-tiptap-style]')).toHaveCount(0)
+  })
+
   test('keeps a partial text selection when dragging across blocks', async ({ page }) => {
     await openDemo(page)
     const editor = mainEditor(page)

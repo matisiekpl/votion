@@ -120,6 +120,7 @@ function createEditor() {
       ...dateMentionExtensions(props.extensions, { enabled: () => props.dateMentions, locale: () => props.locale, labels: () => labels.value }),
     ],
     editable: props.editable,
+    injectCSS: false,
     autofocus: props.autofocus,
     editorProps: { attributes: { class: 'votion-content votion-inline__content', spellcheck: 'true' } },
     onUpdate: ({ transaction }) => {

@@ -205,6 +205,7 @@ function createEditor(previous: JSONContent | null) {
       extensions: props.extensions,
     }),
     editable: props.editable,
+    injectCSS: false,
     autofocus: props.autofocus,
     enableContentCheck: true,
     editorProps: mergeEditorProps(

@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from '
 import { VotionEditor, VotionInline, connectLocalPeers, createLocalPeer, createMention, type JSONContent, type Theme, type UploadError } from '../src'
 import { demoBlocks } from './blocks'
 import { initialContent } from './content'
-import { demoUpload } from './upload'
+import { demoResolveMedia, demoUpload } from './upload'
 import { people } from './people'
 import PersonPopover from './PersonPopover.vue'
 
@@ -99,6 +99,7 @@ function onUploadError(error: UploadError) {
             :blocks="demoBlocks"
             :extensions="extensions"
             :upload="demoUpload"
+            :resolve-media="demoResolveMedia"
             @update:markdown="markdown = $event"
             @upload-error="onUploadError"
           >

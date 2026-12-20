@@ -1,4 +1,4 @@
-import type { UploadHandler } from '../src'
+import type { MediaResolver, UploadHandler } from '../src'
 
 export const demoUpload: UploadHandler = (file, { onProgress, signal }) =>
   new Promise((resolve, reject) => {
@@ -20,3 +20,11 @@ export const demoUpload: UploadHandler = (file, { onProgress, signal }) =>
       reject(new DOMException('Aborted', 'AbortError'))
     })
   })
+
+const sealedPixel = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#2383e2"/></svg>'
+
+export const demoResolveMedia: MediaResolver = async (src) => {
+  if (!src.startsWith('sealed:')) return src
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  return URL.createObjectURL(new Blob([sealedPixel], { type: 'image/svg+xml' }))
+}

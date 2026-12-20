@@ -62,6 +62,8 @@ export interface UploadResult {
 
 export type UploadHandler = (file: File, options: UploadOptions) => Promise<UploadResult>
 
+export type MediaResolver = (src: string) => string | Promise<string>
+
 export interface UploadLimits {
   maxImageSize?: number
   maxVideoSize?: number
@@ -140,6 +142,7 @@ export interface VotionProps {
   highlightColors?: ColorToken[]
   upload?: UploadHandler
   uploadLimits?: UploadLimits
+  resolveMedia?: MediaResolver
   collaboration?: CollaborationOptions
   transformPastedHTML?: (html: string) => string
   onLinkClick?: (event: LinkClickEvent) => void

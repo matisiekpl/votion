@@ -5,7 +5,6 @@ import Paragraph from '@tiptap/extension-paragraph'
 import { Focus, Placeholder } from '@tiptap/extensions'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { DetailsContent, DetailsSummary } from '@tiptap/extension-details'
-import Image from '@tiptap/extension-image'
 import Collaboration from '@tiptap/extension-collaboration'
 import CollaborationCaret from '@tiptap/extension-collaboration-caret'
 import { Markdown } from '@tiptap/markdown'
@@ -13,12 +12,13 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Plugin } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { Labels } from '../i18n'
-import type { CollaborationOptions, CollaborationUser, CommandItem, LinkClickEvent, PlaceholderOption, UploadError, UploadHandler, UploadLimits } from '../types'
+import type { CollaborationOptions, CollaborationUser, CommandItem, LinkClickEvent, MediaResolver, PlaceholderOption, UploadError, UploadHandler, UploadLimits } from '../types'
 import type { VotionBlock } from '../blocks/defineBlock'
 import { builtinBlocks } from '../blocks/builtin'
 import { Highlight, TextColor, VotionLink } from './marks'
 import { VotionYoutube } from './youtube'
 import { Video } from './video'
+import { VotionImage } from './media'
 import { QuoteShortcut, TaskShortcut, TurnIntoShortcut } from './taskShortcut'
 import { BlockKeyboard, BlockSelection } from './blockSelection'
 import { Origin } from './origin'
@@ -54,6 +54,7 @@ export interface CreateExtensionsOptions {
     limits?: UploadLimits
     onError?: (error: UploadError) => void
   }
+  media?: () => MediaResolver | undefined
   slash?: {
     items: () => CommandItem[]
     enabled?: () => boolean
@@ -174,7 +175,8 @@ export function createExtensions(options: CreateExtensionsOptions): AnyExtension
     Toggle.configure({ persist: false, HTMLAttributes: { class: 'votion-toggle' } }),
     DetailsSummary,
     DetailsContent,
-    Image.configure({
+    VotionImage.configure({
+      resolve: options.media ?? (() => undefined),
       inline: false,
       allowBase64: false,
       resize: { enabled: true, directions: ['left', 'right', 'bottom-left', 'bottom-right'], minWidth: 80, minHeight: 40, alwaysPreserveAspectRatio: true },

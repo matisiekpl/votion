@@ -164,6 +164,21 @@ test.describe('notion behaviours', () => {
     await expect(editor.locator('ul[data-type=taskList] li[data-checked=true]', { hasText: 'Done already' })).toBeVisible()
   })
 
+  test('shows an image through the media resolver and keeps the stored source', async ({ page }) => {
+    await openDemo(page)
+    const editor = mainEditor(page)
+    await newLineAfter(editor, 'Can we move')
+    await editor.evaluate((element) => {
+      const data = new DataTransfer()
+      data.setData('text/html', '<img src="sealed:photo">')
+      element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    })
+    const image = editor.locator('img').last()
+    await expect(image).toHaveAttribute('src', /^blob:/)
+    await expect.poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBe(40)
+    expect(JSON.stringify(await documentJson(page))).toContain('"src":"sealed:photo"')
+  })
+
   test('draws the caret on the text line before a chip that starts a line', async ({ page }) => {
     await openDemo(page)
     const editor = mainEditor(page)
@@ -174,13 +189,14 @@ test.describe('notion behaviours', () => {
     await page.keyboard.type(' 40 mg')
     await page.keyboard.press('Home')
     const line = editor.locator('p', { hasText: '40 mg' })
-    const [caret, text] = await line.evaluate((element) => {
+    const { caret, text } = await line.evaluate((element) => {
       const range = document.createRange()
       range.setStart(element.querySelector('.votion-caret-anchor')!.firstChild!, 1)
       const words = Array.from(element.childNodes).find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.includes('40 mg'))!
       const measured = document.createRange()
       measured.selectNodeContents(words)
-      return [range.getBoundingClientRect(), measured.getBoundingClientRect()].map(({ top, height }) => ({ top, height }))
+      const box = ({ top, height }: DOMRect) => ({ top, height })
+      return { caret: box(range.getBoundingClientRect()), text: box(measured.getBoundingClientRect()) }
     })
     expect(Math.abs(caret.top - text.top)).toBeLessThanOrEqual(1)
     expect(Math.abs(caret.height - text.height)).toBeLessThanOrEqual(1)

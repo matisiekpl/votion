@@ -39,6 +39,7 @@ export interface MentionOptions<Item extends MentionItem = MentionItem> {
   container?: string | HTMLElement
   zIndex?: number
   placeholder?: string
+  emptyText?: (query: string) => string
 }
 
 function matchTypedText($position: ResolvedPos) {
@@ -111,7 +112,7 @@ export function createMention<Item extends MentionItem = MentionItem>(options: M
           render: createSuggestionRenderer<Item>(options.component ?? MentionList, pluginKey, {
             zIndex: () => options.zIndex ?? 1000,
             className: 'votion-mention-floating',
-          }),
+          }, () => ({ emptyText: options.emptyText })),
         }),
       ]
     },

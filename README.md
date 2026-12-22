@@ -42,7 +42,7 @@
 - **Block selection**: a drag across blocks, `Mod-A`, the block grip and a click on media select whole blocks. With a title, `Mod-A` selects the title or the content, depending on where the caret is.
 - **Bubble menu**: bold, italic, underline, strike, code, links (`Mod-K`), text and background colors.
 - **Block handle**: adds, drags, duplicates, moves and deletes blocks and changes their type or color. `Alt+Shift+↑/↓` moves a block.
-- **Mentions**: `createMention()` adds an `@` list with groups and chips.
+- **Mentions**: `createMention()` adds an `@` list with groups and chips. `emptyText` replaces the text of an empty list.
 - **Dates**: `@today`, `@tomorrow`, weekday names and typed dates insert a date chip, and a click on the chip opens a calendar with an optional time.
 - **Single-line field**: `VotionInline` edits one formatted line limited to text, chosen mention groups or both.
 - **Document fields**: the `header` slot places host components between the title and the content.

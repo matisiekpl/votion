@@ -7,6 +7,7 @@ const props = defineProps<{
   items: MentionItem[]
   query: string
   loading?: boolean
+  emptyText?: (query: string) => string
   command: (item: MentionItem) => void
 }>()
 
@@ -103,6 +104,6 @@ defineExpose({ onKeyDown })
         </button>
       </div>
     </template>
-    <div v-else class="votion-menu__empty">{{ labels.slashEmpty }}</div>
+    <div v-else class="votion-menu__empty">{{ emptyText?.(query) ?? labels.slashEmpty }}</div>
   </div>
 </template>
